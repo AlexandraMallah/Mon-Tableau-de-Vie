@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1384</title>
+<title>Mon Tableau de Vie 🌿 · v1385</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17724,7 +17724,8 @@ function _fillTxAccountFilter() {
   }
   return el.value;
 }
-// Catégories réellement présentes dans les transactions (pas de choix qui ne donnerait rien) — clés "d:<nom>" / "r:<nom>"
+// Filtre par catégorie : uniquement SES catégories de dépenses et de revenus (celles de « Gérer les catégories »), sans les
+// catégories de frais pro ni les catégories internes (choix d'Alexandra, 29/11/2026) — clés "d:<nom>" / "r:<nom>"
 function _txCatKey(tx) {
   if (tx.type === "expense" || tx.type === "external") return "d:" + (tx.category || "");
   return tx.type === "income" ? "r:" + (tx.category || "") : "";
@@ -17732,12 +17733,11 @@ function _txCatKey(tx) {
 function _fillTxCatFilter() {
   const el = document.getElementById("txCatFilter");
   if (!el) return "";
-  const keys = new Set(state.transactions.map(_txCatKey));
-  const group = (prefix, label) => {
-    const names = _alpha([...keys].filter(k => k.startsWith(prefix) && k.length > 2).map(k => k.slice(2)));
+  const group = (prefix, label, list) => {
+    const names = _alpha(list);
     return names.length ? `<optgroup label="${label}">${names.map(n => `<option value="${escapeHtml(prefix + n)}">${escapeHtml(n)}</option>`).join("")}</optgroup>` : "";
   };
-  const html = `<option value="">Toutes les catégories</option>` + group("d:", "💸 Dépenses") + group("r:", "💰 Revenus");
+  const html = `<option value="">Toutes les catégories</option>` + group("d:", "💸 Dépenses", state.categories) + group("r:", "💰 Revenus", state.incomeCategories);
   if (el._html !== html) {
     const val = el.value;
     el.innerHTML = html; el._html = html;
