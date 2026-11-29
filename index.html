@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1383</title>
+<title>Mon Tableau de Vie 🌿 · v1384</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -519,7 +519,7 @@
   .tx-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
   .tx-filters input[type="text"], .tx-filters select { min-width: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 13px; color: var(--ink); background: var(--card); }
   .tx-filters input[type="text"] { flex: 2 1 220px; }
-  .tx-filters select { flex: 1 1 180px; max-width: 100%; }
+  .tx-filters select { flex: 1 1 170px; max-width: 100%; }
   .tx-spend-only { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); cursor: pointer; margin: 0; }
   .tx-spend-only input { width: auto; margin: 0; }
   .tx-list { max-height: 380px; overflow-y: auto; }
@@ -3695,6 +3695,7 @@
       <div class="tx-filters">
         <input type="text" id="txSearch" placeholder="🔍 Nom, catégorie, montant…" oninput="renderTxList()" />
         <select id="txAccountFilter" aria-label="Filtrer par compte" onchange="renderTxList()"></select>
+        <select id="txCatFilter" aria-label="Filtrer par catégorie" onchange="renderTxList()"></select>
         <label class="tx-spend-only"><input type="checkbox" id="txSpendOnly" onchange="renderTxList()" /> Dépenses seulement</label>
       </div>
       <div class="tx-list" id="txList"></div>
@@ -17723,15 +17724,38 @@ function _fillTxAccountFilter() {
   }
   return el.value;
 }
+// Catégories réellement présentes dans les transactions (pas de choix qui ne donnerait rien) — clés "d:<nom>" / "r:<nom>"
+function _txCatKey(tx) {
+  if (tx.type === "expense" || tx.type === "external") return "d:" + (tx.category || "");
+  return tx.type === "income" ? "r:" + (tx.category || "") : "";
+}
+function _fillTxCatFilter() {
+  const el = document.getElementById("txCatFilter");
+  if (!el) return "";
+  const keys = new Set(state.transactions.map(_txCatKey));
+  const group = (prefix, label) => {
+    const names = _alpha([...keys].filter(k => k.startsWith(prefix) && k.length > 2).map(k => k.slice(2)));
+    return names.length ? `<optgroup label="${label}">${names.map(n => `<option value="${escapeHtml(prefix + n)}">${escapeHtml(n)}</option>`).join("")}</optgroup>` : "";
+  };
+  const html = `<option value="">Toutes les catégories</option>` + group("d:", "💸 Dépenses") + group("r:", "💰 Revenus");
+  if (el._html !== html) {
+    const val = el.value;
+    el.innerHTML = html; el._html = html;
+    el.value = [...el.options].some(o => o.value === val) ? val : "";
+  }
+  return el.value;
+}
 function renderTxList() {
   const typed = (document.getElementById("txSearch")?.value || "").trim();
   const search = _normName(typed); // sans accents ni majuscules : « epilation » trouve « Épilation »
   const account = _fillTxAccountFilter();
+  const category = _fillTxCatFilter();
   const spendOnly = !!document.getElementById("txSpendOnly")?.checked;
   const isSpend = tx => tx.type === "expense" || (tx.type === "external" && tx.category !== REIMB_RETURN_CAT);
-  const filtered = !!(search || account || spendOnly);
+  const filtered = !!(search || account || category || spendOnly);
   let list = state.transactions;
   if (account) list = list.filter(tx => _txAccountKeys(tx).includes(account));
+  if (category) list = list.filter(tx => _txCatKey(tx) === category);
   if (spendOnly) list = list.filter(isSpend);
   if (search) {
     const amount = search.replace(",", ".");
@@ -17747,17 +17771,18 @@ function renderTxList() {
   list = list.filter(tx => !tx._linkedCashWithdrawal && !(tx.virementId && (virVus.has(tx.virementId) || !virVus.add(tx.virementId))));
   list = list.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
   const total = list.length;
-  const spent = list.filter(isSpend).reduce((s, tx) => s + (tx.type === "expense" ? txNetAmount(tx) : tx.amount), 0);
+  const revenus = category.startsWith("r:"); // catégorie de revenus choisie : le total est celui des revenus
+  const sum = list.filter(revenus ? () => true : isSpend).reduce((s, tx) => s + (tx.type === "expense" ? txNetAmount(tx) : tx.amount), 0);
   list = list.slice(0, filtered ? 500 : 200);
   document.getElementById("txCount").textContent = filtered
-    ? `${total}\u00a0résultat${total>1?"s":""} · dépenses\u00a0: ${spent.toFixed(2).replace(".", ",")}\u00a0€`
+    ? `${total}\u00a0résultat${total>1?"s":""} · ${revenus ? "revenus" : "dépenses"}\u00a0: ${sum.toFixed(2).replace(".", ",")}\u00a0€`
     : state.transactions.length + " au total";
   if (!state.transactions.length) {
     document.getElementById("txList").innerHTML = `<p class="empty-state">Aucune transaction pour l'instant.</p>`;
     return;
   }
   if (!list.length) {
-    document.getElementById("txList").innerHTML = `<p class="empty-state">Aucun résultat${typed ? ` pour "${escapeHtml(typed)}"` : ""}${account ? " sur ce compte" : ""}.</p>`;
+    document.getElementById("txList").innerHTML = `<p class="empty-state">Aucun résultat${typed ? ` pour "${escapeHtml(typed)}"` : ""}${account || category || spendOnly ? " avec ces filtres" : ""}.</p>`;
     return;
   }
   document.getElementById("txList").innerHTML = list.map(tx => {
