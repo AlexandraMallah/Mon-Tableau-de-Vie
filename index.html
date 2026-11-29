@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1385</title>
+<title>Mon Tableau de Vie 🌿 · v1386</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13208,6 +13208,7 @@ function openFoodEntry(id) {
     ...ing,
     portion: ing.portion || (ing.qty != null && ing.qty !== '' ? ing.qty + (ing.unit || 'g') : '')
   }));
+  if (scaled) _foodIngredients = _foodRestoreUnits(e, _foodIngredients);
   renderFoodIngredients();
   // Recalculer les calories avec les données locales (nom seul pour la lookup)
   _foodIngredients.forEach((ing, i) => {
@@ -13277,21 +13278,51 @@ function _fmtQty(v) { return String(v >= 10 ? Math.round(v) : Math.round(v * 10)
 function _foodQty(quantity, units) {
   const q = String(quantity == null ? '' : quantity).trim();
   const m = q.match(/^(\d+(?:[.,]\d+)?)\s*([^\d\/]*)$/);
-  if (m) return { n: parseFloat(m[1].replace(',', '.')), suffix: m[2] || 'g' };
+  if (m) {
+    const word = /[a-zà-ÿ]/i.test(String(units || '')) ? String(units).trim() : ''; // unité en toutes lettres (« c. à café »)
+    return { n: parseFloat(m[1].replace(',', '.')), suffix: m[2] || (!word ? 'g' : /^(g|kg|ml|cl|l)$/i.test(word) ? word : ' ' + word) };
+  }
   const u = parseFloat(String(units || '').replace(',', '.'));
   return !q && u > 0 ? { n: u, suffix: ' u.' } : null;
 }
-// Ingrédients d'une recette ramenés à la fraction mangée
+// Nombre de pièces d'une ligne de recette (case « unité » : 4 tranches, 2 œufs, « 1/2 ») ; null si vide ou en toutes lettres
+function _foodUnitCount(units) {
+  const s = String(units == null ? '' : units).trim();
+  const n = /^\d+(?:[.,\/]\d+)?$/.test(s) ? _parsePortionNum(s) : null;
+  return n > 0 ? n : null;
+}
+function _round2(v) { return Math.round(v * 100) / 100; }
+// Ingrédients d'une recette ramenés à la fraction mangée : grammes, kcal ET nombre d'unités de la recette
 function _foodRecipeIngredients(rec, portions) {
   const f = portions / (rec.servings > 0 ? rec.servings : 1);
   return (rec.ingredients || []).map(i => {
+    const count = _foodUnitCount(i.unit);
     const q = _foodQty(i.quantity, i.unit);
-    const portion = q ? _fmtQty(q.n * f) + q.suffix : '';
+    const grams = q && q.suffix !== ' u.' ? q : null;
+    const portion = grams ? _fmtQty(grams.n * f) + grams.suffix : '';
     const k = (Number(i.kcal) || 0) * f;
-    const ing = { id: 'fi' + Date.now() + Math.random().toString(36).slice(2, 5), name: i.name || '', portion, kcal: Math.round(k), portions: 1 };
+    const ing = { id: 'fi' + Date.now() + Math.random().toString(36).slice(2, 5), name: i.name || '', portion, kcal: Math.round(k), portions: count ? _round2(count * f) : 1 };
+    if (count) { // référence exacte : « 4 unités = 48 g = 36 kcal », pour que passer à 2 divise grammes et kcal
+      ing._basePortions = count * f;
+      ing._basePortion = grams ? (grams.n * f) + grams.suffix : '';
+      ing._baseKcal = k;
+    }
     // valeurs exactes pour 1 portion : changer le nombre de portions n'accumule pas d'arrondis
-    ing._pp = { k: k / portions, q: q ? q.n * f / portions : null, shownK: ing.kcal, shownP: portion };
+    ing._pp = { k: k / portions, q: grams ? grams.n * f / portions : null, u: count ? count * f / portions : null, shownK: ing.kcal, shownP: portion, shownU: ing.portions };
     return ing;
+  });
+}
+// Repas de recette enregistré avant que les unités soient reprises : on les remet sur les lignes restées telles quelles
+function _foodRestoreUnits(e, list) {
+  const plain = String(e.name || '').replace(/\s*\([\d.,]+ portions?\)$/, '').trim().toLowerCase();
+  const rec = (state.domestique?.recipes || []).find(r => (r.name || '').trim().toLowerCase() === plain);
+  if (!rec) return list;
+  const fresh = _foodRecipeIngredients(rec, _parsePortionNum(e.portion) || 1);
+  return list.map(i => {
+    if (i._basePortions || (i.portions || 1) !== 1) return i;
+    const m = fresh.find(x => x.name === i.name && x.kcal === (i.kcal || 0) && x._basePortions &&
+      (x.portion === i.portion || String(i.portion || '').endsWith(' u.')));
+    return m ? { ...m, id: i.id } : i;
   });
 }
 function _foodLoadRecipe(rec, portions) {
@@ -13334,13 +13365,17 @@ function _foodScaleIng(ing, from, to) {
   const m = String(ing.portion || '').trim().match(re);
   let pp = ing._pp;
   // ligne modifiée à la main depuis le dernier calcul → elle devient la nouvelle référence
-  if (!pp || pp.shownK !== (ing.kcal || 0) || pp.shownP !== (ing.portion || ''))
-    pp = { k: (ing.kcal || 0) / from, q: m ? parseFloat(m[1].replace(',', '.')) / from : null };
+  if (!pp || pp.shownK !== (ing.kcal || 0) || pp.shownP !== (ing.portion || '') || pp.shownU !== (ing.portions || 1))
+    pp = { k: (ing.kcal || 0) / from, q: m ? parseFloat(m[1].replace(',', '.')) / from : null, u: ing._basePortions > 0 ? (ing.portions || 1) / from : null };
   ing.kcal = Math.round(pp.k * to);
   if (m && pp.q !== null) ing.portion = _fmtQty(pp.q * to) + m[2];
-  ing._pp = { k: pp.k, q: pp.q, shownK: ing.kcal, shownP: ing.portion || '' };
-  if (ing._localRef && ing._baseKcal) ing.portions = Math.round((ing.portions || 1) * to / from * 100) / 100;
-  else { delete ing._basePortion; delete ing._baseKcal; delete ing._basePortions; ing.portions = 1; }
+  if (pp.u != null) { // ligne comptée en unités : le nombre suit aussi
+    ing.portions = _round2(pp.u * to);
+    ing._basePortions = pp.u * to;
+    ing._baseKcal = pp.k * to;
+    ing._basePortion = m && pp.q !== null ? (pp.q * to) + m[2] : '';
+  } else { delete ing._basePortion; delete ing._baseKcal; delete ing._basePortions; ing.portions = 1; }
+  ing._pp = { k: pp.k, q: pp.q, u: pp.u, shownK: ing.kcal, shownP: ing.portion || '', shownU: ing.portions };
   delete ing._propG; delete ing._propKcal;
 }
 function _foodPortionChanged(val) {
@@ -13455,16 +13490,20 @@ function _updateIngByKcal(i, val) {
 function _updateIngByPortions(i, val) {
   const ing = _foodIngredients[i];
   if (!ing) return;
-  const n = Math.max(0.5, parseFloat(val) || 1);
+  const n = parseFloat(String(val).replace(',', '.'));
+  if (!(n > 0)) return; // champ vidé pendant la frappe : on ne touche à rien
+  const avant = ing.portions || 1;
   ing.portions = n;
-  if (!ing._basePortion && ing.portion) { ing._basePortion = ing.portion; ing._basePortions = 1; }
-  if (!ing._baseKcal && ing.kcal) { ing._baseKcal = ing.kcal; ing._basePortions = 1; }
+  // pas encore de référence : la ligne telle qu'elle était vaut « avant » unités
+  if ((!ing._basePortion && ing.portion) || (!ing._baseKcal && ing.kcal)) {
+    ing._basePortion = ing.portion || ''; ing._baseKcal = ing.kcal || 0; ing._basePortions = avant;
+  }
   const base = _ingBaseWeight(ing);
   const refPortions = ing._basePortions || 1;
   const newKcal = Math.round((ing._baseKcal || 0) * n / refPortions);
   let newWeight;
   if (base && base.val) {
-    newWeight = Math.round(base.val * n / refPortions) + base.unit;
+    newWeight = _fmtQty(base.val * n / refPortions) + base.unit;
     ing.portion = newWeight;
   }
   ing.kcal = newKcal;
@@ -13526,7 +13565,7 @@ function renderFoodIngredients() {
       </div>
       <div style="display:flex;align-items:center;gap:2px;flex-shrink:0;">
         <span style="font-size:11px;color:var(--ink-softer);">×</span>
-        <input type="number" data-portions value="${ing.portions||1}" min="0.5" step="0.5" title="Nombre d'unités"
+        <input type="number" data-portions value="${ing.portions||1}" min="0" step="0.5" title="Nombre d'unités"
           oninput="_updateIngByPortions(${i},this.value)"
           style="width:42px;padding:5px 4px;border:1px solid var(--lavender);border-radius:8px;font-family:inherit;font-size:12px;color:var(--lavender);font-weight:700;text-align:center;" />
         <span style="font-size:11px;color:var(--ink-softer);">u.</span>
