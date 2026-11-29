@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1382</title>
+<title>Mon Tableau de Vie 🌿 · v1383</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -516,6 +516,12 @@
     padding: 10px 18px; border-radius: 10px; cursor: pointer;
     font-weight: 500; font-family: inherit;
   }
+  .tx-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .tx-filters input[type="text"], .tx-filters select { min-width: 0; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 13px; color: var(--ink); background: var(--card); }
+  .tx-filters input[type="text"] { flex: 2 1 220px; }
+  .tx-filters select { flex: 1 1 180px; max-width: 100%; }
+  .tx-spend-only { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); cursor: pointer; margin: 0; }
+  .tx-spend-only input { width: auto; margin: 0; }
   .tx-list { max-height: 380px; overflow-y: auto; }
   .tx-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; transition: background 0.15s; }
   .tx-row:hover { background:var(--surface-soft); }
@@ -3685,8 +3691,11 @@
       <div class="card-row" style="flex-wrap:wrap;gap:8px;">
         <h2 style="margin:0;">Transactions récentes</h2>
         <span style="color:var(--ink-soft);font-size:13px;" id="txCount"></span>
-        <input type="text" id="txSearch" placeholder="🔍 Chercher…" oninput="renderTxList()"
-          style="flex:1;min-width:160px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;" />
+      </div>
+      <div class="tx-filters">
+        <input type="text" id="txSearch" placeholder="🔍 Nom, catégorie, montant…" oninput="renderTxList()" />
+        <select id="txAccountFilter" aria-label="Filtrer par compte" onchange="renderTxList()"></select>
+        <label class="tx-spend-only"><input type="checkbox" id="txSpendOnly" onchange="renderTxList()" /> Dépenses seulement</label>
       </div>
       <div class="tx-list" id="txList"></div>
     </div>
@@ -17681,39 +17690,79 @@ function catColor(cat) {
   for (let i = 0; i < cat.length; i++) h = (Math.imul(31, h) + cat.charCodeAt(i)) | 0;
   return pal[Math.abs(h) % pal.length];
 }
+/* Filtre par compte des transactions récentes (29/11/2026, demande d'Alexandra). Clés : "__courant__", "__cash__",
+   "ext:<id>" (compte secondaire), "sav:<nom>" (épargne). Un mouvement entre deux comptes appartient aux deux.
+   Mêmes règles que les soldes (balanceCourant, balanceEpargne, espèces). */
+function _txAccountKeys(tx) {
+  const key = v => !v ? "__courant__" : v === "__cash__" || v.startsWith("ext:") ? v : "sav:" + v;
+  if (tx.type === "expense") return [key(tx.fromSavingsAccount)];
+  if (tx.type === "external") return ["ext:" + (tx.externalAccountId || "ext-default"), ...(tx.fromSavingsAccount ? [key(tx.fromSavingsAccount)] : [])];
+  if (tx.type === "income") return [key(tx.directSavingsAccount)];
+  if (tx.type === "cash-withdrawal") return ["__cash__", tx.cashSrcAccount === "__checking__" || !tx.cashSrcAccount ? "__courant__" : "sav:" + tx.cashSrcAccount];
+  if (tx.type === "transfer") return [tx.virFromKey, tx.virToKey];
+  if (tx.type === "savings" || tx.type === "savings-out") {
+    // virement entre deux épargnes (deux écritures liées) ou ajustement de valeur : le compte courant n'est pas touché
+    const sansCourant = tx.isAdjustment || tx._linkedCashWithdrawal ||
+      (tx.virementId && state.transactions.some(o => o !== tx && o.virementId === tx.virementId));
+    return sansCourant ? ["sav:" + tx.category] : ["sav:" + tx.category, "__courant__"];
+  }
+  return ["__courant__"];
+}
+function _fillTxAccountFilter() {
+  const el = document.getElementById("txAccountFilter");
+  if (!el) return "";
+  const { cur, sav } = _virAccounts();
+  const cash = { key: "__cash__", label: (state.accounts?.cashEmoji || "💵") + " " + (state.accounts?.cashLabel || "Espèces en poche") };
+  const opt = a => `<option value="${escapeHtml(a.key)}">${escapeHtml(a.label)}</option>`;
+  const html = `<option value="">Tous les comptes</option>` + [cur[0], cash, ...cur.slice(1)].map(opt).join("") +
+    (sav.length ? `<optgroup label="🏦 Épargne">${sav.map(opt).join("")}</optgroup>` : "");
+  if (el._html !== html) {
+    const val = el.value;
+    el.innerHTML = html; el._html = html;
+    el.value = [...el.options].some(o => o.value === val) ? val : "";
+  }
+  return el.value;
+}
 function renderTxList() {
-  const search = (document.getElementById("txSearch")?.value || "").toLowerCase().trim();
+  const typed = (document.getElementById("txSearch")?.value || "").trim();
+  const search = _normName(typed); // sans accents ni majuscules : « epilation » trouve « Épilation »
+  const account = _fillTxAccountFilter();
+  const spendOnly = !!document.getElementById("txSpendOnly")?.checked;
+  const isSpend = tx => tx.type === "expense" || (tx.type === "external" && tx.category !== REIMB_RETURN_CAT);
+  const filtered = !!(search || account || spendOnly);
   let list = state.transactions;
+  if (account) list = list.filter(tx => _txAccountKeys(tx).includes(account));
+  if (spendOnly) list = list.filter(isSpend);
   if (search) {
+    const amount = search.replace(",", ".");
     list = list.filter(tx =>
-      (tx.category||"").toLowerCase().includes(search) ||
-      (tx.note||"").toLowerCase().includes(search) ||
-      (tx.mission||"").toLowerCase().includes(search) ||
-      String(tx.amount).includes(search)
+      _normName(tx.category).includes(search) ||
+      _normName(tx.note).includes(search) ||
+      _normName(tx.mission).includes(search) ||
+      String(tx.amount).includes(amount) || Number(tx.amount).toFixed(2).includes(amount)
     );
   }
+  // une seule ligne par virement, et pas les écritures internes des retraits : le compteur suit ce qui est affiché
+  const virVus = new Set();
+  list = list.filter(tx => !tx._linkedCashWithdrawal && !(tx.virementId && (virVus.has(tx.virementId) || !virVus.add(tx.virementId))));
   list = list.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
   const total = list.length;
-  list = list.slice(0, search ? 500 : 200);
-  document.getElementById("txCount").textContent = search
-    ? `${total} résultat${total>1?"s":""} (${state.transactions.length} total)`
+  const spent = list.filter(isSpend).reduce((s, tx) => s + (tx.type === "expense" ? txNetAmount(tx) : tx.amount), 0);
+  list = list.slice(0, filtered ? 500 : 200);
+  document.getElementById("txCount").textContent = filtered
+    ? `${total}\u00a0résultat${total>1?"s":""} · dépenses\u00a0: ${spent.toFixed(2).replace(".", ",")}\u00a0€`
     : state.transactions.length + " au total";
   if (!state.transactions.length) {
     document.getElementById("txList").innerHTML = `<p class="empty-state">Aucune transaction pour l'instant.</p>`;
     return;
   }
   if (!list.length) {
-    document.getElementById("txList").innerHTML = `<p class="empty-state">Aucun résultat pour "${escapeHtml(search)}".</p>`;
+    document.getElementById("txList").innerHTML = `<p class="empty-state">Aucun résultat${typed ? ` pour "${escapeHtml(typed)}"` : ""}${account ? " sur ce compte" : ""}.</p>`;
     return;
   }
-  const seenVirIds = new Set();
   document.getElementById("txList").innerHTML = list.map(tx => {
-    // Masquer les savings-out générés automatiquement par un retrait espèces (déjà comptés)
-    if (tx._linkedCashWithdrawal) return "";
-    // Grouper les virements inter-épargne : n'afficher qu'une seule ligne par paire
+    // Virement : une seule ligne par paire (déjà dédoublonné ci-dessus)
     if (tx.virementId) {
-      if (seenVirIds.has(tx.virementId)) return ""; // déjà rendu via l'autre moitié
-      seenVirIds.add(tx.virementId);
       const d = new Date(tx.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
       const from = tx.virFrom || "?", to = tx.virTo || "?";
       const label = tx.note || `Virement ${from} → ${to}`;
