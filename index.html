@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1389</title>
+<title>Mon Tableau de Vie 🌿 · v1390</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3182,6 +3182,8 @@
       <p class="corr-meta" style="margin:0 0 6px;">Pour chaque facteur, ta moyenne les jours <strong>avec</strong> et les jours <strong>sans</strong>. Ce sont des tendances observées, pas des causes.</p>
       <div class="corr-label">J'observe</div>
       <div id="corrOut" class="corr-chips"></div>
+      <div class="corr-label" style="margin-top:6px;">ou un facteur (part de jours où il est présent)</div>
+      <div id="corrOutF" class="corr-chips"></div>
       <div id="corrLagWrap"><div class="corr-label">En regardant</div><div id="corrLag" class="corr-chips"></div></div>
       <details class="corr-help">
         <summary>❓ Comment lire ces résultats ?</summary>
@@ -7020,7 +7022,7 @@ function setupTabs() {
    Jamais de « cause » : moyennes + nombre de jours + niveau de fiabilité (écart rapporté à la dispersion
    et au nombre de jours). Sommeil : une nuit est enregistrée le jour du réveil → les facteurs « de la
    journée » sont lus la veille ; ceux de la nuit (coucher, durée) le même enregistrement. */
-var _corrOutIdx = 0, _corrLag = 0, _corrFilter = "all", _corrSel = null, _corrSort = "level", _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
+var _corrOutId = "sleep", _corrLag = 0, _corrFilter = "all", _corrSel = null, _corrSort = "level", _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
 var _WX_KEY = "tableauDeVie_v3_meteoHist"; // appareil seulement : { pos:{lat,lon}, days:{AAAA-MM-JJ:{t,r,s}}, fetchedOn }
 var _EMO_BLOCKS = [
   { id: "stress",     label: "🌀 Stress et anxiété",  re: /stress|anxi|angoiss|tendu|inquiet|panique/ },
@@ -7037,12 +7039,21 @@ function _corrNum(v) { if (v === null || v === undefined || v === "") return nul
 function _corrActDone(v) { return v === true || !!(v && v.done); }
 var _MEDIT_RE = /medit|sophrolog|yoga|respir|tai.chi|qi.gong|pleine.conscience/;
 
-function _corrOutcomes() {
-  const list = [{ id: "sleep", label: "😴 Sommeil", unit: " h", nom: 10, get: h => { const v = _corrNum(h.sleep); return v !== null && v > 0 ? v : null; } }];
+function _corrOutcomes(ctx) {
+  const list = [{ id: "sleep", label: "😴 Durée du sommeil", unit: " h", nom: 10, night: true, get: h => { const v = _corrNum(h.sleep); return v !== null && v > 0 ? v : null; } }];
+  // Qualité : la saisie est une liste de mots (paisible, agité, réveils, insomnie, cauchemar, rêve), pas une échelle.
+  // On l'observe donc en « part de nuits paisibles » : 100 = aucune gêne notée, 0 = au moins une (agité, réveils, insomnie, cauchemar).
+  list.push({ id: "sleepq", label: "🌙 Qualité du sommeil", unit: " %", nom: 100, night: true, pct: true, noChart: true, get: h => {
+    const a = _sqArray(h.sleepQuality); if (!a.length) return null;
+    return a.some(v => v === "restless" || v === "fragmented" || v === "insomnia" || v === "nightmare") ? 0 : 100; } });
   (state.customSymptoms || []).filter(s => s && s.id && (s.type === "scale" || s.type === "rating")).forEach(s =>
     list.push({ id: "sym:" + s.id, label: (s.emoji || "🩺") + " " + s.name, unit: "", nom: s.type === "rating" ? 5 : 4, get: h => _corrNum(h[s.id]) }));
   list.push({ id: "energy", label: "⚡ Énergie", unit: "", nom: 5, get: h => _corrNum(h.energy) });
   list.push({ id: "mood", label: "🙂 Humeur", unit: "", nom: 5, get: h => _corrNum(h.mood) });
+  // Chaque facteur peut aussi être observé : on regarde alors la part de jours où il est présent (100 = oui, 0 = non).
+  const NB = list[1].unit.charAt(0);
+  _corrFactors(ctx).forEach(f => list.push({ id: "f:" + f.id, fid: f.id, label: f.label.replace(/\s*\(.*\)\s*$/, ""), unit: NB + "%", nom: 100, pct: true, noChart: true, night: f.kind === "night",
+    get: (h, dk) => { const v = f.test(dk); return v === null || v === undefined ? null : (v ? 100 : 0); } }));
   return list;
 }
 
@@ -7158,13 +7169,13 @@ function _corrCompute(out, ctx) {
   if (_corrRange > 0) { const lim = _dkAdd(today, -(_corrRange - 1)); if (lim > first) first = lim; }
   const days = [];
   for (let dk = first; dk <= today; dk = _dkAdd(dk, 1)) days.push(dk);
-  const series = days.map(dk => ({ dk, v: out.get(H(dk)) }));
+  const series = days.map(dk => ({ dk, v: out.get(H(dk), dk) }));
   const rows = [], skipped = [];
-  _corrFactors(ctx).filter(f => !(f.excl || []).includes(out.id)).forEach(f => {
+  _corrFactors(ctx).filter(f => !(f.excl || []).includes(out.id) && f.id !== out.fid && !((out.fid === "regles" && f.id === "avant") || (out.fid === "avant" && f.id === "regles"))).forEach(f => {
     const A = [], B = [];
     series.forEach(p => {
       if (p.v === null) return;
-      const back = out.id === "sleep" ? (f.kind === "night" ? 0 : 1) : _corrLag;
+      const back = out.night ? (f.kind === "night" ? 0 : 1) : _corrLag;
       const fv = f.test(back ? _dkAdd(p.dk, -back) : p.dk);
       if (fv === null || fv === undefined) return;
       (fv ? A : B).push(p.v);
@@ -7186,7 +7197,7 @@ function _corrLevel(r) {
   if (Math.abs(r.d) < 0.5) return { txt: "Petite tendance", cls: "small", key: "small" };
   return { txt: "Tendance nette", cls: "strong", key: "strong" };
 }
-function _corrSetOut(i) { _corrOutIdx = i; renderCorrelations(); }
+function _corrSetOut(id) { _corrOutId = id; renderCorrelations(); }
 function _corrSetLag(i) { _corrLag = i; renderCorrelations(); }
 function _corrSetRange(n) { _corrRange = n; renderCorrelations(); }
 function _corrSetFilter(k) { _corrFilter = k; renderCorrelations(); }
@@ -7203,6 +7214,7 @@ function _corrPickAuto() { _corrSel = null; renderCorrelations(); }
 
 function _corrChartSvg(out, res, ctx) {
   const W = 400, X0 = 30, X1 = 392, Y0 = 10, Y1 = 126;
+  if (out.noChart) return "";
   const vals = res.series.map(p => p.v).filter(v => v !== null);
   if (vals.length < 3) return "";
   const lo = out.id === "sleep" ? Math.min(5, Math.floor(Math.min.apply(null, vals))) : 0;
@@ -7233,16 +7245,18 @@ function _corrChartSvg(out, res, ctx) {
 function renderCorrelations() {
   const card = document.getElementById("healthCorrCard");
   if (!card) return;
-  const outs = _corrOutcomes();
-  if (_corrOutIdx >= outs.length) _corrOutIdx = 0;
-  const out = outs[_corrOutIdx];
+  const ctx = _corrCtx();
+  const outs = _corrOutcomes(ctx);
+  if (!outs.some(o => o.id === _corrOutId)) _corrOutId = outs[0].id;
+  const out = outs.find(o => o.id === _corrOutId);
   [30, 60, 90, 0].forEach(n => { const b = document.getElementById("corrBtn" + n); if (b) b.style.fontWeight = n === _corrRange ? "700" : ""; });
   const chips = (arr, sel, fn) => arr.map((t, i) => `<button type="button" class="corr-chip${i === sel ? " on" : ""}" onclick="${fn}(${i})">${escapeHtml(t)}</button>`).join("");
-  document.getElementById("corrOut").innerHTML = chips(outs.map(o => o.label), _corrOutIdx, "_corrSetOut");
-  const isSleep = out.id === "sleep";
+  const outChips = arr => arr.map(o => `<button type="button" class="corr-chip${o.id === _corrOutId ? " on" : ""}" onclick="_corrSetOut(${_jsq(o.id)})">${escapeHtml(o.label)}</button>`).join("");
+  document.getElementById("corrOut").innerHTML = outChips(outs.filter(o => !o.fid));
+  document.getElementById("corrOutF").innerHTML = outChips(outs.filter(o => o.fid));
+  const isSleep = !!out.night;
   document.getElementById("corrLagWrap").style.display = isSleep ? "none" : "";
   document.getElementById("corrLag").innerHTML = chips(["Le même jour", "Le lendemain"], _corrLag, "_corrSetLag");
-  const ctx = _corrCtx();
   const res = _corrCompute(out, ctx);
   const nObs = res.series.filter(p => p.v !== null).length;
   const list = document.getElementById("corrList"), skipEl = document.getElementById("corrSkipped"), noteEl = document.getElementById("corrNote");
@@ -7252,6 +7266,7 @@ function renderCorrelations() {
     skipEl.textContent = ""; document.getElementById("corrChartWrap").style.display = "none"; noteEl.textContent = "";
     _wxEnsure(); return;
   }
+  const fv = v => out.pct ? String(Math.round(v)) : _fr1(v);
   const hiMax = Math.max(out.nom, Math.ceil(Math.max.apply(null, res.series.map(p => p.v).filter(v => v !== null))));
   const _lvKeys = [["all", "Tout"], ["strong", "Tendance nette"], ["small", "Petite tendance"], ["none", "Pas de lien visible"], ["few", "Trop tôt"]];
   const lvk = r => _corrLevel(r).key;
@@ -7279,9 +7294,9 @@ function renderCorrelations() {
     const lv = _corrLevel(r), sign = r.diff >= 0 ? "+" : "−";
     const wa = Math.max(2, Math.round(r.ma / hiMax * 100)), wb = Math.max(2, Math.round(r.mb / hiMax * 100));
     return `<div class="corr-row"><div class="corr-head"><span class="corr-name">${r.f.label}</span><span class="corr-badge ${lv.cls}">${lv.txt}</span></div>
-      <div class="corr-bars"><span>avec</span><div class="corr-track"><div class="corr-fill" style="width:${wa}%;background:var(--lavender);"></div></div><span class="corr-val">${_fr1(r.ma)}${out.unit}</span>
-      <span>sans</span><div class="corr-track"><div class="corr-fill" style="width:${wb}%;background:var(--ink-softer);"></div></div><span class="corr-val">${_fr1(r.mb)}${out.unit}</span></div>
-      <div class="corr-meta">${r.na} jours avec · ${r.nb} sans · écart ${sign}${_fr1(Math.abs(r.diff))}${out.unit}</div></div>`;
+      <div class="corr-bars"><span>avec</span><div class="corr-track"><div class="corr-fill" style="width:${wa}%;background:var(--lavender);"></div></div><span class="corr-val">${fv(r.ma)}${out.unit}</span>
+      <span>sans</span><div class="corr-track"><div class="corr-fill" style="width:${wb}%;background:var(--ink-softer);"></div></div><span class="corr-val">${fv(r.mb)}${out.unit}</span></div>
+      <div class="corr-meta">${r.na} jours avec · ${r.nb} sans · écart ${sign}${fv(Math.abs(r.diff))}${out.pct ? " points" : out.unit}</div></div>`;
   }).join("") : (res.rows.length ? `<div class="empty-state">${!auto && !pool.length ? "Aucun facteur coché : touche un facteur dans « Croiser avec »." : "Aucun facteur de ce niveau parmi ceux affichés."}</div>` : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`);
   skipEl.innerHTML = res.skipped.length ? "Pas encore assez de jours pour : " + res.skipped.map(s => s.f.label.replace(/^\S+\s/, "")).join(", ") + "." : "";
   // Courbe dans le temps (congés / deadlines / règles en fond)
@@ -7299,6 +7314,8 @@ function renderCorrelations() {
       `<span><i style="background:var(--accent-ink)"></i>${escapeHtml(out.label.replace(/^\S+\s/, ""))}</span>`].join("");
   } else wrap.style.display = "none";
   const notes = [];
+  if (out.fid) notes.push("Pour un facteur observé, le pourcentage est la part de jours où il est présent.");
+  if (out.id === "sleepq") notes.push("Qualité du sommeil : le pourcentage est la part de nuits sans agitation, réveils, insomnie ni cauchemar (nuits notées « paisible » ou « rêve »).");
   if (isSleep) notes.push("Une nuit est comptée le jour du réveil : les facteurs de la journée sont lus la veille.");
   notes.push("Plus on compare de facteurs, plus certains ressortent par hasard : une tendance qui revient sur plusieurs périodes est plus crédible.");
   const wxDays = Object.keys(ctx.wx).length;
