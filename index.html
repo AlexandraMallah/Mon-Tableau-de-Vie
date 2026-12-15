@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1387</title>
+<title>Mon Tableau de Vie 🌿 · v1388</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -524,6 +524,8 @@
   .tx-spend-only input { width: auto; margin: 0; }
   /* 🔗 Liens entre mes données (Santé) */
   .corr-label { font-size: 12px; color: var(--ink-soft); margin: 8px 0 4px; }
+  .corr-help { margin: 4px 0 2px; font-size: 13px; color: var(--ink); }
+  .corr-help summary { cursor: pointer; color: var(--accent-ink); font-size: 12px; }
   .corr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .corr-chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; min-width: 0; }
   .corr-chip.on { background: var(--lavender); color: var(--on-accent); border-color: var(--lavender); }
@@ -3181,6 +3183,22 @@
       <div class="corr-label">J'observe</div>
       <div id="corrOut" class="corr-chips"></div>
       <div id="corrLagWrap"><div class="corr-label">En regardant</div><div id="corrLag" class="corr-chips"></div></div>
+      <details class="corr-help">
+        <summary>❓ Comment lire ces résultats ?</summary>
+        <div class="corr-meta" style="margin-top:6px;">
+          <p style="margin:0 0 6px;">L'appli range tes jours en deux groupes : ceux <strong>avec</strong> le facteur (ex. « couché après minuit ») et ceux <strong>sans</strong>. Pour chaque groupe, elle calcule ta moyenne de ce que tu observes (ex. ton sommeil). Les deux barres sont ces deux moyennes ; l'<strong>écart</strong> est la différence entre les deux.</p>
+          <p style="margin:0 0 6px;">Le badge dit si cet écart mérite attention, d'après sa taille <em>et</em> le nombre de jours :</p>
+          <ul style="margin:0 0 6px;padding-left:18px;">
+            <li><strong>Tendance nette</strong> : l'écart est marqué et se retrouve sur assez de jours.</li>
+            <li><strong>Petite tendance</strong> : l'écart est léger, à surveiller.</li>
+            <li><strong>Pas de lien visible</strong> : l'écart est minime ou trop variable d'un jour à l'autre.</li>
+            <li><strong>Trop tôt pour juger</strong> : moins de 8 jours d'un des deux côtés.</li>
+          </ul>
+          <p style="margin:0;">Une tendance n'est pas une cause : deux choses peuvent aller ensemble sans que l'une provoque l'autre.</p>
+        </div>
+      </details>
+      <div class="corr-label" style="margin-top:8px;">Afficher</div>
+      <div id="corrFilter" class="corr-chips"></div>
       <div id="corrList" style="margin-top:10px;"></div>
       <div id="corrSkipped" class="corr-meta"></div>
       <div id="corrChartWrap" style="margin-top:14px;display:none;">
@@ -6998,7 +7016,7 @@ function setupTabs() {
    Jamais de « cause » : moyennes + nombre de jours + niveau de fiabilité (écart rapporté à la dispersion
    et au nombre de jours). Sommeil : une nuit est enregistrée le jour du réveil → les facteurs « de la
    journée » sont lus la veille ; ceux de la nuit (coucher, durée) le même enregistrement. */
-var _corrOutIdx = 0, _corrLag = 0, _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
+var _corrOutIdx = 0, _corrLag = 0, _corrFilter = "all", _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
 var _WX_KEY = "tableauDeVie_v3_meteoHist"; // appareil seulement : { pos:{lat,lon}, days:{AAAA-MM-JJ:{t,r,s}}, fetchedOn }
 var _EMO_BLOCKS = [
   { id: "stress",     label: "🌀 Stress et anxiété",  re: /stress|anxi|angoiss|tendu|inquiet|panique/ },
@@ -7159,14 +7177,15 @@ function _corrCompute(out, ctx) {
   return { days, series, rows, skipped };
 }
 function _corrLevel(r) {
-  if (r.few) return { txt: "Trop tôt pour juger", cls: "" };
-  if (!(r.sd > 0) || r.t < 1.5 || Math.abs(r.d) < 0.2) return { txt: "Pas de lien visible", cls: "" };
-  if (Math.abs(r.d) < 0.5) return { txt: "Petite tendance", cls: "small" };
-  return { txt: "Tendance nette", cls: "strong" };
+  if (r.few) return { txt: "Trop tôt pour juger", cls: "", key: "few" };
+  if (!(r.sd > 0) || r.t < 1.5 || Math.abs(r.d) < 0.2) return { txt: "Pas de lien visible", cls: "", key: "none" };
+  if (Math.abs(r.d) < 0.5) return { txt: "Petite tendance", cls: "small", key: "small" };
+  return { txt: "Tendance nette", cls: "strong", key: "strong" };
 }
 function _corrSetOut(i) { _corrOutIdx = i; renderCorrelations(); }
 function _corrSetLag(i) { _corrLag = i; renderCorrelations(); }
 function _corrSetRange(n) { _corrRange = n; renderCorrelations(); }
+function _corrSetFilter(k) { _corrFilter = k; renderCorrelations(); }
 
 function _corrChartSvg(out, res, ctx) {
   const W = 400, X0 = 30, X1 = 392, Y0 = 10, Y1 = 126;
@@ -7215,18 +7234,23 @@ function renderCorrelations() {
   const list = document.getElementById("corrList"), skipEl = document.getElementById("corrSkipped"), noteEl = document.getElementById("corrNote");
   if (nObs < 10) {
     list.innerHTML = `<div class="empty-state">Pas encore assez de jours renseignés pour « ${escapeHtml(out.label.replace(/^\S+\s/, ""))} » (${nObs} sur cette période). Reviens quand il y en aura une dizaine.</div>`;
+    document.getElementById("corrFilter").innerHTML = "";
     skipEl.textContent = ""; document.getElementById("corrChartWrap").style.display = "none"; noteEl.textContent = "";
     _wxEnsure(); return;
   }
   const hiMax = Math.max(out.nom, Math.ceil(Math.max.apply(null, res.series.map(p => p.v).filter(v => v !== null))));
-  list.innerHTML = res.rows.length ? res.rows.map(r => {
+  const _lvKeys = [["all", "Tout"], ["strong", "Tendance nette"], ["small", "Petite tendance"], ["none", "Pas de lien visible"], ["few", "Trop tôt"]];
+  const _cnt = k => k === "all" ? res.rows.length : res.rows.filter(r => _corrLevel(r).key === k).length;
+  document.getElementById("corrFilter").innerHTML = _lvKeys.map(([k, t]) => `<button type="button" class="corr-chip${k === _corrFilter ? " on" : ""}" onclick="_corrSetFilter('${k}')">${t} (${_cnt(k)})</button>`).join("");
+  const shown = _corrFilter === "all" ? res.rows : res.rows.filter(r => _corrLevel(r).key === _corrFilter);
+  list.innerHTML = shown.length ? shown.map(r => {
     const lv = _corrLevel(r), sign = r.diff >= 0 ? "+" : "−";
     const wa = Math.max(2, Math.round(r.ma / hiMax * 100)), wb = Math.max(2, Math.round(r.mb / hiMax * 100));
     return `<div class="corr-row"><div class="corr-head"><span class="corr-name">${r.f.label}</span><span class="corr-badge ${lv.cls}">${lv.txt}</span></div>
       <div class="corr-bars"><span>avec</span><div class="corr-track"><div class="corr-fill" style="width:${wa}%;background:var(--lavender);"></div></div><span class="corr-val">${_fr1(r.ma)}${out.unit}</span>
       <span>sans</span><div class="corr-track"><div class="corr-fill" style="width:${wb}%;background:var(--ink-softer);"></div></div><span class="corr-val">${_fr1(r.mb)}${out.unit}</span></div>
       <div class="corr-meta">${r.na} jours avec · ${r.nb} sans · écart ${sign}${_fr1(Math.abs(r.diff))}${out.unit}</div></div>`;
-  }).join("") : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`;
+  }).join("") : (res.rows.length ? `<div class="empty-state">Aucun facteur dans cette catégorie pour « ${escapeHtml(out.label.replace(/^\S+\s/, ""))} » sur cette période.</div>` : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`);
   skipEl.innerHTML = res.skipped.length ? "Pas encore assez de jours pour : " + res.skipped.map(s => s.f.label.replace(/^\S+\s/, "")).join(", ") + "." : "";
   // Courbe dans le temps (congés / deadlines / règles en fond)
   const svgRaw = _corrChartSvg(out, res, ctx);
