@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1386</title>
+<title>Mon Tableau de Vie 🌿 · v1387</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -522,6 +522,24 @@
   .tx-filters select { flex: 1 1 170px; max-width: 100%; }
   .tx-spend-only { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); cursor: pointer; margin: 0; }
   .tx-spend-only input { width: auto; margin: 0; }
+  /* 🔗 Liens entre mes données (Santé) */
+  .corr-label { font-size: 12px; color: var(--ink-soft); margin: 8px 0 4px; }
+  .corr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .corr-chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; min-width: 0; }
+  .corr-chip.on { background: var(--lavender); color: var(--on-accent); border-color: var(--lavender); }
+  .corr-row { padding: 10px 0; border-top: 1px solid var(--line); }
+  .corr-head { display: flex; justify-content: space-between; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .corr-name { font-size: 14px; font-weight: 700; color: var(--ink); min-width: 0; }
+  .corr-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-soft); color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap; }
+  .corr-badge.small { background: var(--peach); color: var(--ink); border-color: var(--peach); }
+  .corr-badge.strong { background: var(--lavender); color: var(--on-accent); border-color: var(--lavender); }
+  .corr-bars { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--ink-soft); }
+  .corr-track { height: 8px; border-radius: 4px; background: var(--surface-soft); border: 1px solid var(--line); overflow: hidden; }
+  .corr-fill { height: 100%; border-radius: 4px; }
+  .corr-val { color: var(--ink); text-align: right; white-space: nowrap; }
+  .corr-meta { font-size: 11px; color: var(--ink-softer); margin-top: 4px; line-height: 1.5; }
+  .corr-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
+  .corr-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .tx-list { max-height: 380px; overflow-y: auto; }
   .tx-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; transition: background 0.15s; }
   .tx-row:hover { background:var(--surface-soft); }
@@ -3148,6 +3166,29 @@
   <section class="view" data-view="health">
     <div class="card" id="hormoneCrossLinkCard" style="display:none;padding:10px 16px;margin-bottom:14px;background:linear-gradient(135deg,var(--lavender-soft),var(--pink-soft));cursor:pointer;" onclick="document.querySelector('button[data-view=&quot;activities&quot;]').click();setTimeout(()=>document.getElementById('hormoneBalanceCard')?.scrollIntoView({behavior:'smooth',block:'start'}),80);">
       <span style="font-size:13px;color:var(--ink);">🧪 Le suivi de ta <strong>balance hormonale</strong> (règles, sommeil, alimentation, activités…) se trouve dans l'onglet <strong>Activités</strong> →</span>
+    </div>
+    <div class="card" id="healthCorrCard" style="margin-bottom:14px;">
+      <div class="card-row" style="margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+        <h2 style="margin:0;flex:1;">🔗 Liens entre mes données</h2>
+        <div style="display:flex;gap:4px;">
+          <button onclick="_corrSetRange(30)" id="corrBtn30" class="btn-soft" style="font-size:11px;padding:4px 8px;">30j</button>
+          <button onclick="_corrSetRange(60)" id="corrBtn60" class="btn-soft" style="font-size:11px;padding:4px 8px;">60j</button>
+          <button onclick="_corrSetRange(90)" id="corrBtn90" class="btn-soft" style="font-size:11px;padding:4px 8px;font-weight:700;">90j</button>
+          <button onclick="_corrSetRange(0)"  id="corrBtn0"  class="btn-soft" style="font-size:11px;padding:4px 8px;">Tout</button>
+        </div>
+      </div>
+      <p class="corr-meta" style="margin:0 0 6px;">Pour chaque facteur, ta moyenne les jours <strong>avec</strong> et les jours <strong>sans</strong>. Ce sont des tendances observées, pas des causes.</p>
+      <div class="corr-label">J'observe</div>
+      <div id="corrOut" class="corr-chips"></div>
+      <div id="corrLagWrap"><div class="corr-label">En regardant</div><div id="corrLag" class="corr-chips"></div></div>
+      <div id="corrList" style="margin-top:10px;"></div>
+      <div id="corrSkipped" class="corr-meta"></div>
+      <div id="corrChartWrap" style="margin-top:14px;display:none;">
+        <div id="corrChartTitle" style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px;"></div>
+        <svg id="corrChart" viewBox="0 0 400 156" width="100%" style="display:block;max-width:560px;" role="img" aria-label="Courbe dans le temps avec congés, deadlines et règles en fond"></svg>
+        <div id="corrLegend" class="corr-legend"></div>
+      </div>
+      <p id="corrNote" class="corr-meta"></p>
     </div>
     <div class="card" id="healthCompCard">
         <h2>💪 Composition corporelle</h2>
@@ -6810,6 +6851,7 @@ async function fetchWeather(force) {
       navigator.geolocation.getCurrentPosition(res, rej, { timeout: 8000 })
     );
     lat = pos.coords.latitude; lon = pos.coords.longitude;
+    _wxSavePos(lat, lon);
   } catch(e) {
     if (!force && state.weatherCity) { fetchWeatherByCity(); return; }
     document.getElementById("weatherTemp").textContent = "—";
@@ -6872,6 +6914,7 @@ async function fetchWeatherByCity() {
     const geoData = await geoRes.json();
     if (!geoData.length) { document.getElementById("weatherDesc").textContent = "Ville introuvable"; return; }
     const { lat, lon, display_name } = geoData[0];
+    _wxSavePos(lat, lon);
     const cityName = display_name.split(",")[0];
     // Météo
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&wind_speed_unit=kmh&timezone=auto`;
@@ -6949,11 +6992,271 @@ function setupTabs() {
 // contrairement au reste de l'app (piloté par variables CSS), ces couleurs sont calculées une fois
 // en JS et restent figées tant que ces fonctions ne sont pas rappelées explicitement. D'où le bug
 // "les couleurs Santé ne suivent pas le changement de thème si on reste sur l'onglet Santé".
+/* ===== 🔗 LIENS ENTRE MES DONNÉES (onglet Santé) =====
+   Pour une mesure (sommeil, symptôme, énergie, humeur), compare la moyenne les jours AVEC et SANS un
+   facteur (congés, deadline, émotions par blocs, sport, méditation, coucher tardif, règles, météo).
+   Jamais de « cause » : moyennes + nombre de jours + niveau de fiabilité (écart rapporté à la dispersion
+   et au nombre de jours). Sommeil : une nuit est enregistrée le jour du réveil → les facteurs « de la
+   journée » sont lus la veille ; ceux de la nuit (coucher, durée) le même enregistrement. */
+var _corrOutIdx = 0, _corrLag = 0, _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
+var _WX_KEY = "tableauDeVie_v3_meteoHist"; // appareil seulement : { pos:{lat,lon}, days:{AAAA-MM-JJ:{t,r,s}}, fetchedOn }
+var _EMO_BLOCKS = [
+  { id: "stress",     label: "🌀 Stress et anxiété",  re: /stress|anxi|angoiss|tendu|inquiet|panique/ },
+  { id: "colere",     label: "😡 Colère",             re: /colere|irrit|enerv|agac|rage|furie/ },
+  { id: "tristesse",  label: "😢 Tristesse",          re: /triste|cafard|decu|goumin|chagrin|deprim|morose|melanc/ },
+  { id: "fatigue",    label: "😴 Fatigue et flemme",  re: /fatigu|flemm|epuis|vaseu|malade|crev|lessiv|patraque/ },
+  { id: "motivation", label: "🔥 Motivation",         re: /motiv|confian|determin|inspir|dynamiq|productiv|fier/ },
+  { id: "joie",       label: "😌 Joie et sérénité",   re: /content|joie|joyeu|heureu|serein|calme|apais|amour|excit|gai|radieu|paisible|epanoui|enthousi/ },
+];
+function _emoBlockOf(label) { const n = _normName(label); const b = _EMO_BLOCKS.find(b => b.re.test(n)); return b ? b.id : null; }
+function _fr1(x) { return (Math.round(x * 10) / 10).toFixed(1).replace(".", ","); }
+function _dkAdd(dk, n) { const d = _dkDate(dk); d.setDate(d.getDate() + n); return todayKey(d); }
+function _corrNum(v) { if (v === null || v === undefined || v === "") return null; const n = Number(v); return isFinite(n) ? n : null; }
+function _corrActDone(v) { return v === true || !!(v && v.done); }
+var _MEDIT_RE = /medit|sophrolog|yoga|respir|tai.chi|qi.gong|pleine.conscience/;
+
+function _corrOutcomes() {
+  const list = [{ id: "sleep", label: "😴 Sommeil", unit: " h", nom: 10, get: h => { const v = _corrNum(h.sleep); return v !== null && v > 0 ? v : null; } }];
+  (state.customSymptoms || []).filter(s => s && s.id && (s.type === "scale" || s.type === "rating")).forEach(s =>
+    list.push({ id: "sym:" + s.id, label: (s.emoji || "🩺") + " " + s.name, unit: "", nom: s.type === "rating" ? 5 : 4, get: h => _corrNum(h[s.id]) }));
+  list.push({ id: "energy", label: "⚡ Énergie", unit: "", nom: 5, get: h => _corrNum(h.energy) });
+  list.push({ id: "mood", label: "🙂 Humeur", unit: "", nom: 5, get: h => _corrNum(h.mood) });
+  return list;
+}
+
+function _wxLoad() { try { return JSON.parse(localStorage.getItem(_WX_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function _wxSave(o) { try { localStorage.setItem(_WX_KEY, JSON.stringify(o)); } catch (e) {} }
+function _wxSavePos(lat, lon) {
+  lat = Number(lat); lon = Number(lon);
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  const o = _wxLoad();
+  if (o.pos && Math.abs(o.pos.lat - lat) < 0.05 && Math.abs(o.pos.lon - lon) < 0.05) return;
+  _wxSave({ pos: { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 } }); // lieu changé : on oublie la météo de l'ancien
+}
+// Météo des jours PASSÉS (Open-Meteo archive, gratuit, sans clé), une fois par jour au plus ; position = celle de la météo du jour.
+async function _wxEnsure() {
+  if (_wxBusy || Date.now() - _wxTriedAt < 5 * 60 * 1000) return;
+  _wxBusy = true; _wxTriedAt = Date.now();
+  try {
+    let o = _wxLoad();
+    const today = todayKey();
+    if (o.fetchedOn === today && o.days) return;
+    if (!o.pos && state.weatherCity) {
+      const g = await (await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(state.weatherCity)}&format=json&limit=1`)).json();
+      if (g && g.length) { _wxSavePos(g[0].lat, g[0].lon); o = _wxLoad(); }
+    }
+    if (!o.pos) return;
+    const keys = Object.keys(state.history || {}).sort();
+    if (!keys.length) return;
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${o.pos.lat}&longitude=${o.pos.lon}&start_date=${keys[0]}&end_date=${_dkAdd(today, -1)}&daily=temperature_2m_mean,precipitation_sum,sunshine_duration&timezone=auto`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const dd = (await r.json()).daily;
+    if (!dd || !dd.time) throw new Error("réponse vide");
+    const days = {};
+    dd.time.forEach((dk, i) => {
+      const t = dd.temperature_2m_mean[i], pr = dd.precipitation_sum[i], su = dd.sunshine_duration[i];
+      if (t == null && pr == null && su == null) return;
+      days[dk] = { t: t, r: pr, s: su == null ? null : Math.round(su / 360) / 10 };
+    });
+    o.days = days; o.fetchedOn = today; _wxSave(o);
+    renderCorrelations();
+  } catch (e) { console.warn("Météo passée indisponible :", e); }
+  finally { _wxBusy = false; }
+}
+
+function _corrCtx() {
+  const tasks = ((state.work && state.work.postdocTasks) || []).filter(t => t && t.kind !== "event" && t.deadline);
+  const created = tasks.map(t => (t.createdAt || "").slice(0, 10)).filter(Boolean).sort();
+  const dls = tasks.map(t => t.deadline).sort();
+  const firstTask = created[0] || (dls[0] ? _dkAdd(dls[0], -14) : "9999-12-31");
+  // Périodes de règles : jours de flux séparés d'au plus 2 jours = même période
+  const flow = Object.keys(state.history || {}).filter(k => (state.history[k].cycleFlow || 0) > 0).sort();
+  const periods = [];
+  flow.forEach(k => { const last = periods[periods.length - 1]; if (last && k <= _dkAdd(last.end, 2)) last.end = k; else periods.push({ start: k, end: k }); });
+  const wx = _wxLoad();
+  return { deadlines: dls, firstTask, periods, wx: wx.days || {}, wxPos: !!wx.pos, emo: {} };
+}
+function _corrEmoBlocks(dk, ctx) {
+  if (dk in ctx.emo) return ctx.emo[dk];
+  const log = ((state.history || {})[dk] || {}).emotionLog;
+  let res = null;
+  if (log && log.length) {
+    res = new Set();
+    log.forEach(l => Object.entries(_eObj(l.emotions)).forEach(([id, lvl]) => {
+      if ((Number(lvl) || 0) < 1) return;
+      const e = _emotionById(id), b = e && _emoBlockOf(e.label);
+      if (b) res.add(b);
+    }));
+  }
+  ctx.emo[dk] = res; return res;
+}
+function _corrFactors(ctx) {
+  const H = dk => (state.history || {})[dk] || {};
+  const f = [];
+  f.push({ id: "vac", label: "🏖️ En congés", kind: "day", test: dk => _isDayConge(dk) });
+  if (ctx.deadlines.length) f.push({ id: "dl", label: "⏰ Deadline dans les 3 jours", kind: "day",
+    test: dk => dk < ctx.firstTask ? null : ctx.deadlines.some(d => d >= dk && d <= _dkAdd(dk, 2)) });
+  _EMO_BLOCKS.forEach(b => f.push({ id: "emo-" + b.id, label: b.label, kind: "day", excl: b.id === "fatigue" ? ["energy"] : [],
+    test: dk => { const s = _corrEmoBlocks(dk, ctx); return s ? s.has(b.id) : null; } }));
+  f.push({ id: "moodlow", label: "🙁 Humeur basse (1 à 2)", kind: "day", excl: ["mood"], test: dk => { const v = _corrNum(H(dk).mood); return v === null ? null : v <= 2; } });
+  f.push({ id: "late", label: "🌙 Couché après minuit", kind: "night", test: dk => {
+    const b = H(dk).bedtime; if (!b || !/^\d{1,2}:\d{2}$/.test(b)) return null;
+    const h = Number(b.split(":")[0]); return h >= 0 && h < 6; } });
+  f.push({ id: "short", label: "⏱️ Nuit courte (moins de 7 h)", kind: "night", excl: ["sleep"], test: dk => { const v = _corrNum(H(dk).sleep); return v !== null && v > 0 ? v < 7 : null; } });
+  const acts = state.activities || [];
+  if (acts.length) {
+    const isMed = id => { const a = acts.find(x => x.id === id); return !!a && _MEDIT_RE.test(_normName(a.name)); };
+    const done = (dk, med) => Object.entries(H(dk).activities || {}).some(([id, v]) => _corrActDone(v) && isMed(id) === med);
+    f.push({ id: "sport", label: "🏃 Sport ou activité", kind: "day", test: dk => done(dk, false) });
+    if (acts.some(a => _MEDIT_RE.test(_normName(a.name)))) f.push({ id: "medit", label: "🧘 Méditation, relaxation", kind: "day", test: dk => done(dk, true) });
+  }
+  if (ctx.periods.length) {
+    const first = ctx.periods[0].start, lastEnd = ctx.periods[ctx.periods.length - 1].end;
+    const inPeriod = dk => ctx.periods.some(p => dk >= p.start && dk <= p.end);
+    const known = dk => dk >= first && dk <= _dkAdd(lastEnd, 45);
+    f.push({ id: "regles", label: "🩸 Pendant les règles", kind: "day", test: dk => known(dk) ? inPeriod(dk) : null });
+    f.push({ id: "avant", label: "🌸 3 jours avant les règles", kind: "day", test: dk => known(dk) ? (!inPeriod(dk) && ctx.periods.some(p => dk >= _dkAdd(p.start, -3) && dk < p.start)) : null });
+  }
+  if (Object.keys(ctx.wx).length > 20) {
+    const w = (dk, fn) => { const x = ctx.wx[dk]; return x ? fn(x) : null; };
+    f.push({ id: "pluie", label: "🌧️ Jour de pluie (1 mm ou plus)", kind: "day", test: dk => w(dk, x => x.r == null ? null : x.r >= 1) });
+    f.push({ id: "gris", label: "☁️ Peu de soleil (moins de 2 h)", kind: "day", test: dk => w(dk, x => x.s == null ? null : x.s < 2) });
+    f.push({ id: "froid", label: "🥶 Froid (moyenne sous 5 °C)", kind: "day", test: dk => w(dk, x => x.t == null ? null : x.t < 5) });
+    f.push({ id: "chaud", label: "☀️ Chaud (moyenne de 24 °C ou plus)", kind: "day", test: dk => w(dk, x => x.t == null ? null : x.t >= 24) });
+  }
+  return f;
+}
+function _corrCompute(out, ctx) {
+  const H = dk => (state.history || {})[dk] || {};
+  const keys = Object.keys(state.history || {}).sort();
+  if (!keys.length) return { days: [], series: [], rows: [], skipped: [] };
+  const today = todayKey();
+  let first = keys[0];
+  if (_corrRange > 0) { const lim = _dkAdd(today, -(_corrRange - 1)); if (lim > first) first = lim; }
+  const days = [];
+  for (let dk = first; dk <= today; dk = _dkAdd(dk, 1)) days.push(dk);
+  const series = days.map(dk => ({ dk, v: out.get(H(dk)) }));
+  const rows = [], skipped = [];
+  _corrFactors(ctx).filter(f => !(f.excl || []).includes(out.id)).forEach(f => {
+    const A = [], B = [];
+    series.forEach(p => {
+      if (p.v === null) return;
+      const back = out.id === "sleep" ? (f.kind === "night" ? 0 : 1) : _corrLag;
+      const fv = f.test(back ? _dkAdd(p.dk, -back) : p.dk);
+      if (fv === null || fv === undefined) return;
+      (fv ? A : B).push(p.v);
+    });
+    if (A.length < 3 || B.length < 3) { skipped.push({ f, na: A.length, nb: B.length }); return; }
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    const all = A.concat(B), m = mean(all);
+    const sd = Math.sqrt(all.reduce((s, v) => s + (v - m) * (v - m), 0) / (all.length - 1));
+    const ma = mean(A), mb = mean(B), diff = ma - mb;
+    const t = sd > 0 ? Math.abs(diff) / (sd * Math.sqrt(1 / A.length + 1 / B.length)) : 0;
+    rows.push({ f, na: A.length, nb: B.length, ma, mb, diff, sd, t, d: sd > 0 ? diff / sd : 0, few: Math.min(A.length, B.length) < 8 });
+  });
+  rows.sort((x, y) => (x.few - y.few) || (y.t - x.t));
+  return { days, series, rows, skipped };
+}
+function _corrLevel(r) {
+  if (r.few) return { txt: "Trop tôt pour juger", cls: "" };
+  if (!(r.sd > 0) || r.t < 1.5 || Math.abs(r.d) < 0.2) return { txt: "Pas de lien visible", cls: "" };
+  if (Math.abs(r.d) < 0.5) return { txt: "Petite tendance", cls: "small" };
+  return { txt: "Tendance nette", cls: "strong" };
+}
+function _corrSetOut(i) { _corrOutIdx = i; renderCorrelations(); }
+function _corrSetLag(i) { _corrLag = i; renderCorrelations(); }
+function _corrSetRange(n) { _corrRange = n; renderCorrelations(); }
+
+function _corrChartSvg(out, res, ctx) {
+  const W = 400, X0 = 30, X1 = 392, Y0 = 10, Y1 = 126;
+  const vals = res.series.map(p => p.v).filter(v => v !== null);
+  if (vals.length < 3) return "";
+  const lo = out.id === "sleep" ? Math.min(5, Math.floor(Math.min.apply(null, vals))) : 0;
+  const hi = Math.max(out.nom, Math.ceil(Math.max.apply(null, vals)));
+  const n = res.series.length;
+  const x = i => X0 + (n > 1 ? i * (X1 - X0) / (n - 1) : 0);
+  const y = v => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0);
+  const bw = n > 1 ? (X1 - X0) / (n - 1) : 6;
+  const inP = dk => ctx.periods.some(p => dk >= p.start && dk <= p.end);
+  const vac = res.series.map(p => _isDayConge(p.dk));
+  const dl = res.series.map(p => p.dk >= ctx.firstTask && ctx.deadlines.some(d => d >= p.dk && d <= _dkAdd(p.dk, 2)));
+  const reg = res.series.map(p => inP(p.dk));
+  let g = "";
+  const runs = (flags, fn) => { let s = -1; flags.forEach((v, i) => { if (v && s < 0) s = i; if ((!v || i === flags.length - 1) && s >= 0) { const e = v ? i : i - 1; fn(s, e); s = -1; } }); };
+  runs(vac, (s, e) => g += `<rect x="${(x(s) - bw / 2).toFixed(1)}" y="${Y0}" width="${((e - s + 1) * bw).toFixed(1)}" height="${Y1 - Y0}" fill="var(--mint)" opacity="0.45"/>`);
+  runs(dl,  (s, e) => g += `<rect x="${(x(s) - bw / 2).toFixed(1)}" y="${Y0}" width="${((e - s + 1) * bw).toFixed(1)}" height="${Y1 - Y0}" fill="var(--peach)" opacity="0.6"/>`);
+  runs(reg, (s, e) => g += `<rect x="${(x(s) - bw / 2).toFixed(1)}" y="${Y1 + 4}" width="${((e - s + 1) * bw).toFixed(1)}" height="6" rx="2" fill="var(--pink)"/>`);
+  [lo, (lo + hi) / 2, hi].forEach(v => { g += `<line x1="${X0}" x2="${X1}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)" stroke-width="1"/><text x="${X0 - 4}" y="${(y(v) + 4).toFixed(1)}" font-size="11" text-anchor="end" fill="var(--ink-soft)">${Number.isInteger(v) ? v : _fr1(v)}</text>`; });
+  let d = "";
+  res.series.forEach((p, i) => { if (p.v === null) return; d += (i > 0 && res.series[i - 1].v !== null ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1); });
+  g += `<path d="${d}" fill="none" stroke="var(--accent-ink)" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if (vals.length <= 90) res.series.forEach((p, i) => { if (p.v !== null) g += `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="2.2" fill="var(--accent-ink)"><title>${_dkDate(p.dk).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} : ${_fr1(p.v)}${out.unit}</title></circle>`; });
+  const fmt = dk => _dkDate(dk).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  g += `<text x="${X0}" y="152" font-size="11" fill="var(--ink-soft)">${fmt(res.days[0])}</text><text x="${X1}" y="152" font-size="11" text-anchor="end" fill="var(--ink-soft)">${fmt(res.days[n - 1])}</text>`;
+  return g + `\u0000${vac.some(Boolean) ? 1 : 0}${dl.some(Boolean) ? 1 : 0}${reg.some(Boolean) ? 1 : 0}`;
+}
+
+function renderCorrelations() {
+  const card = document.getElementById("healthCorrCard");
+  if (!card) return;
+  const outs = _corrOutcomes();
+  if (_corrOutIdx >= outs.length) _corrOutIdx = 0;
+  const out = outs[_corrOutIdx];
+  [30, 60, 90, 0].forEach(n => { const b = document.getElementById("corrBtn" + n); if (b) b.style.fontWeight = n === _corrRange ? "700" : ""; });
+  const chips = (arr, sel, fn) => arr.map((t, i) => `<button type="button" class="corr-chip${i === sel ? " on" : ""}" onclick="${fn}(${i})">${escapeHtml(t)}</button>`).join("");
+  document.getElementById("corrOut").innerHTML = chips(outs.map(o => o.label), _corrOutIdx, "_corrSetOut");
+  const isSleep = out.id === "sleep";
+  document.getElementById("corrLagWrap").style.display = isSleep ? "none" : "";
+  document.getElementById("corrLag").innerHTML = chips(["Le même jour", "Le lendemain"], _corrLag, "_corrSetLag");
+  const ctx = _corrCtx();
+  const res = _corrCompute(out, ctx);
+  const nObs = res.series.filter(p => p.v !== null).length;
+  const list = document.getElementById("corrList"), skipEl = document.getElementById("corrSkipped"), noteEl = document.getElementById("corrNote");
+  if (nObs < 10) {
+    list.innerHTML = `<div class="empty-state">Pas encore assez de jours renseignés pour « ${escapeHtml(out.label.replace(/^\S+\s/, ""))} » (${nObs} sur cette période). Reviens quand il y en aura une dizaine.</div>`;
+    skipEl.textContent = ""; document.getElementById("corrChartWrap").style.display = "none"; noteEl.textContent = "";
+    _wxEnsure(); return;
+  }
+  const hiMax = Math.max(out.nom, Math.ceil(Math.max.apply(null, res.series.map(p => p.v).filter(v => v !== null))));
+  list.innerHTML = res.rows.length ? res.rows.map(r => {
+    const lv = _corrLevel(r), sign = r.diff >= 0 ? "+" : "−";
+    const wa = Math.max(2, Math.round(r.ma / hiMax * 100)), wb = Math.max(2, Math.round(r.mb / hiMax * 100));
+    return `<div class="corr-row"><div class="corr-head"><span class="corr-name">${r.f.label}</span><span class="corr-badge ${lv.cls}">${lv.txt}</span></div>
+      <div class="corr-bars"><span>avec</span><div class="corr-track"><div class="corr-fill" style="width:${wa}%;background:var(--lavender);"></div></div><span class="corr-val">${_fr1(r.ma)}${out.unit}</span>
+      <span>sans</span><div class="corr-track"><div class="corr-fill" style="width:${wb}%;background:var(--ink-softer);"></div></div><span class="corr-val">${_fr1(r.mb)}${out.unit}</span></div>
+      <div class="corr-meta">${r.na} jours avec · ${r.nb} sans · écart ${sign}${_fr1(Math.abs(r.diff))}${out.unit}</div></div>`;
+  }).join("") : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`;
+  skipEl.innerHTML = res.skipped.length ? "Pas encore assez de jours pour : " + res.skipped.map(s => s.f.label.replace(/^\S+\s/, "")).join(", ") + "." : "";
+  // Courbe dans le temps (congés / deadlines / règles en fond)
+  const svgRaw = _corrChartSvg(out, res, ctx);
+  const wrap = document.getElementById("corrChartWrap");
+  if (svgRaw) {
+    const [svg, flags] = svgRaw.split("\u0000");
+    wrap.style.display = "";
+    document.getElementById("corrChartTitle").textContent = out.label.replace(/^\S+\s/, "") + " dans le temps";
+    document.getElementById("corrChart").innerHTML = svg;
+    document.getElementById("corrLegend").innerHTML = [
+      flags[0] === "1" ? `<span><i style="background:var(--mint);opacity:.6"></i>Congés</span>` : "",
+      flags[1] === "1" ? `<span><i style="background:var(--peach)"></i>Deadline dans les 3 jours</span>` : "",
+      flags[2] === "1" ? `<span><i style="background:var(--pink)"></i>Règles</span>` : "",
+      `<span><i style="background:var(--accent-ink)"></i>${escapeHtml(out.label.replace(/^\S+\s/, ""))}</span>`].join("");
+  } else wrap.style.display = "none";
+  const notes = [];
+  if (isSleep) notes.push("Une nuit est comptée le jour du réveil : les facteurs de la journée sont lus la veille.");
+  notes.push("Plus on compare de facteurs, plus certains ressortent par hasard : une tendance qui revient sur plusieurs périodes est plus crédible.");
+  const wxDays = Object.keys(ctx.wx).length;
+  if (!wxDays) notes.push(ctx.wxPos || state.weatherCity ? "Météo : chargement de l'historique en cours (nécessite une connexion)." : "Météo : ouvre « Aujourd'hui » et autorise la localisation (ou indique ta ville) pour comparer aussi la météo.");
+  noteEl.textContent = notes.join(" ");
+  _wxEnsure();
+}
+
 function _refreshHealthCharts() {
   renderBodyChart(currentBodyMetric); renderBodyComboChart(); renderWellbeingCorrelations();
   renderCalorieChart(); renderStepsChart(); renderStepsStats(); renderSkincare();
   renderPillSante(); renderCustomSymptomsSante(); renderEnergyBalance();
   renderHabitsTracking(); renderHealthCycle();
+  try { renderCorrelations(); } catch (e) { console.error("renderCorrelations", e); }
 }
 function onViewChange(view) {
   // Chaque onglet est redessiné quand on l'ouvre : ce qui a été modifié dans un autre onglet
