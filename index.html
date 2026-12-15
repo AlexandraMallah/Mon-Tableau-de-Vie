@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1388</title>
+<title>Mon Tableau de Vie 🌿 · v1389</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3197,8 +3197,12 @@
           <p style="margin:0;">Une tendance n'est pas une cause : deux choses peuvent aller ensemble sans que l'une provoque l'autre.</p>
         </div>
       </details>
+      <div class="corr-label" style="margin-top:8px;">Croiser avec</div>
+      <div id="corrFactors" class="corr-chips"></div>
       <div class="corr-label" style="margin-top:8px;">Afficher</div>
       <div id="corrFilter" class="corr-chips"></div>
+      <div class="corr-label" style="margin-top:8px;">Trier</div>
+      <div id="corrSort" class="corr-chips"></div>
       <div id="corrList" style="margin-top:10px;"></div>
       <div id="corrSkipped" class="corr-meta"></div>
       <div id="corrChartWrap" style="margin-top:14px;display:none;">
@@ -7016,7 +7020,7 @@ function setupTabs() {
    Jamais de « cause » : moyennes + nombre de jours + niveau de fiabilité (écart rapporté à la dispersion
    et au nombre de jours). Sommeil : une nuit est enregistrée le jour du réveil → les facteurs « de la
    journée » sont lus la veille ; ceux de la nuit (coucher, durée) le même enregistrement. */
-var _corrOutIdx = 0, _corrLag = 0, _corrFilter = "all", _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
+var _corrOutIdx = 0, _corrLag = 0, _corrFilter = "all", _corrSel = null, _corrSort = "level", _corrRange = 90, _wxBusy = false, _wxTriedAt = 0;
 var _WX_KEY = "tableauDeVie_v3_meteoHist"; // appareil seulement : { pos:{lat,lon}, days:{AAAA-MM-JJ:{t,r,s}}, fetchedOn }
 var _EMO_BLOCKS = [
   { id: "stress",     label: "🌀 Stress et anxiété",  re: /stress|anxi|angoiss|tendu|inquiet|panique/ },
@@ -7186,6 +7190,16 @@ function _corrSetOut(i) { _corrOutIdx = i; renderCorrelations(); }
 function _corrSetLag(i) { _corrLag = i; renderCorrelations(); }
 function _corrSetRange(n) { _corrRange = n; renderCorrelations(); }
 function _corrSetFilter(k) { _corrFilter = k; renderCorrelations(); }
+function _corrSetSort(k) { _corrSort = k; renderCorrelations(); }
+// _corrSel : null = automatique (les tendances qui ressortent), sinon liste d'ids de facteurs choisis à la main
+function _corrToggleFactor(id) {
+  if (_corrSel === null) _corrSel = (window._corrOnIds || []).slice();
+  const i = _corrSel.indexOf(id);
+  if (i >= 0) _corrSel.splice(i, 1); else _corrSel.push(id);
+  renderCorrelations();
+}
+function _corrPickAll() { _corrSel = (window._corrAllIds || []).slice(); renderCorrelations(); }
+function _corrPickAuto() { _corrSel = null; renderCorrelations(); }
 
 function _corrChartSvg(out, res, ctx) {
   const W = 400, X0 = 30, X1 = 392, Y0 = 10, Y1 = 126;
@@ -7234,15 +7248,33 @@ function renderCorrelations() {
   const list = document.getElementById("corrList"), skipEl = document.getElementById("corrSkipped"), noteEl = document.getElementById("corrNote");
   if (nObs < 10) {
     list.innerHTML = `<div class="empty-state">Pas encore assez de jours renseignés pour « ${escapeHtml(out.label.replace(/^\S+\s/, ""))} » (${nObs} sur cette période). Reviens quand il y en aura une dizaine.</div>`;
-    document.getElementById("corrFilter").innerHTML = "";
+    document.getElementById("corrFilter").innerHTML = ""; document.getElementById("corrFactors").innerHTML = ""; document.getElementById("corrSort").innerHTML = "";
     skipEl.textContent = ""; document.getElementById("corrChartWrap").style.display = "none"; noteEl.textContent = "";
     _wxEnsure(); return;
   }
   const hiMax = Math.max(out.nom, Math.ceil(Math.max.apply(null, res.series.map(p => p.v).filter(v => v !== null))));
   const _lvKeys = [["all", "Tout"], ["strong", "Tendance nette"], ["small", "Petite tendance"], ["none", "Pas de lien visible"], ["few", "Trop tôt"]];
-  const _cnt = k => k === "all" ? res.rows.length : res.rows.filter(r => _corrLevel(r).key === k).length;
+  const lvk = r => _corrLevel(r).key;
+  const auto = _corrSel === null;
+  const rank = { strong: 0, small: 1, none: 2, few: 3 };
+  const short = r => r.f.label.replace(/\s*\(.*\)\s*$/, "");
+  const plain = r => _normName(short(r).replace(/^\S+\s/, ""));
+  const ordered = res.rows.slice().sort(_corrSort === "name" ? (a, b) => plain(a).localeCompare(plain(b)) : (a, b) => (rank[lvk(a)] - rank[lvk(b)]) || (b.t - a.t));
+  // Sélection : automatique = ce qui ressort (nette + petite), sinon ce que tu as coché
+  const autoRows = ordered.filter(r => lvk(r) === "strong" || lvk(r) === "small");
+  const autoPick = autoRows.length ? autoRows : ordered.slice(0, 3);
+  const pool = auto ? ordered : ordered.filter(r => _corrSel.indexOf(r.f.id) >= 0);
+  const _cnt = k => k === "all" ? pool.length : pool.filter(r => lvk(r) === k).length;
   document.getElementById("corrFilter").innerHTML = _lvKeys.map(([k, t]) => `<button type="button" class="corr-chip${k === _corrFilter ? " on" : ""}" onclick="_corrSetFilter('${k}')">${t} (${_cnt(k)})</button>`).join("");
-  const shown = _corrFilter === "all" ? res.rows : res.rows.filter(r => _corrLevel(r).key === _corrFilter);
+  document.getElementById("corrSort").innerHTML = [["level", "Par tendance (nette en premier)"], ["name", "Par nom"]].map(([k, t]) => `<button type="button" class="corr-chip${k === _corrSort ? " on" : ""}" onclick="_corrSetSort('${k}')">${t}</button>`).join("");
+  const shown = auto ? (_corrFilter === "all" ? autoPick : ordered.filter(r => lvk(r) === _corrFilter))
+                     : (_corrFilter === "all" ? pool : pool.filter(r => lvk(r) === _corrFilter));
+  const onIds = auto ? shown.map(r => r.f.id) : _corrSel.slice();
+  window._corrOnIds = onIds; window._corrAllIds = res.rows.map(r => r.f.id);
+  document.getElementById("corrFactors").innerHTML =
+    `<button type="button" class="corr-chip${auto ? " on" : ""}" onclick="_corrPickAuto()">✨ Les plus marquants</button>` +
+    `<button type="button" class="corr-chip${!auto && onIds.length === res.rows.length ? " on" : ""}" onclick="_corrPickAll()">Tous</button>` +
+    ordered.map(r => `<button type="button" class="corr-chip${onIds.indexOf(r.f.id) >= 0 ? " on" : ""}" onclick="_corrToggleFactor('${r.f.id}')">${escapeHtml(short(r))}</button>`).join("");
   list.innerHTML = shown.length ? shown.map(r => {
     const lv = _corrLevel(r), sign = r.diff >= 0 ? "+" : "−";
     const wa = Math.max(2, Math.round(r.ma / hiMax * 100)), wb = Math.max(2, Math.round(r.mb / hiMax * 100));
@@ -7250,7 +7282,7 @@ function renderCorrelations() {
       <div class="corr-bars"><span>avec</span><div class="corr-track"><div class="corr-fill" style="width:${wa}%;background:var(--lavender);"></div></div><span class="corr-val">${_fr1(r.ma)}${out.unit}</span>
       <span>sans</span><div class="corr-track"><div class="corr-fill" style="width:${wb}%;background:var(--ink-softer);"></div></div><span class="corr-val">${_fr1(r.mb)}${out.unit}</span></div>
       <div class="corr-meta">${r.na} jours avec · ${r.nb} sans · écart ${sign}${_fr1(Math.abs(r.diff))}${out.unit}</div></div>`;
-  }).join("") : (res.rows.length ? `<div class="empty-state">Aucun facteur dans cette catégorie pour « ${escapeHtml(out.label.replace(/^\S+\s/, ""))} » sur cette période.</div>` : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`);
+  }).join("") : (res.rows.length ? `<div class="empty-state">${!auto && !pool.length ? "Aucun facteur coché : touche un facteur dans « Croiser avec »." : "Aucun facteur de ce niveau parmi ceux affichés."}</div>` : `<div class="empty-state">Aucun facteur n'a encore assez de jours (3 avec et 3 sans) sur cette période.</div>`);
   skipEl.innerHTML = res.skipped.length ? "Pas encore assez de jours pour : " + res.skipped.map(s => s.f.label.replace(/^\S+\s/, "")).join(", ") + "." : "";
   // Courbe dans le temps (congés / deadlines / règles en fond)
   const svgRaw = _corrChartSvg(out, res, ctx);
