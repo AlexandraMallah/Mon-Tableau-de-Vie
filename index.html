@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1391</title>
+<title>Mon Tableau de Vie 🌿 · v1392</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21257,7 +21257,7 @@ function getAllCalEvents() {
     if (t.done || t.kind === "event" || !t.workStart || !t.workEnd) continue;
     const [sy, sm, sd] = t.workStart.split("-").map(Number);
     const cur = new Date(sy, sm - 1, sd);
-    for (let g = 0; g < 120 && todayKey(cur) <= t.workEnd; g++, cur.setDate(cur.getDate() + 1)) {
+    for (let g = 0; g < 800 && todayKey(cur) <= t.workEnd; g++, cur.setDate(cur.getDate() + 1)) { // 800 j max (garde-fou contre une année de fin saisie par erreur)
       events.push({ date: todayKey(cur), type: "task-work", title: "🛠️ " + t.name, source: "Planning des tâches" });
     }
   }
