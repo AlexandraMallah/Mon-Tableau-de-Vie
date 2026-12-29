@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1394</title>
+<title>Mon Tableau de Vie 🌿 · v1395</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -665,35 +665,26 @@
   .fk-res { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; font-size: 13px; color: var(--ink); text-align: left; font-family: inherit; width: 100%; }
   .fk-res small { color: var(--ink-soft); }
   .fk-res b { white-space: nowrap; color: var(--accent-ink); }
-  .pl-head, .pl-body { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } /* jours ouvrés seulement */
-  .pl-head div { text-align: center; font-size: 10px; font-weight: 700; color: var(--ink-softer); padding-bottom: 4px; }
-  .pl-week { position: relative; min-height: 74px; border-top: 1px solid var(--line); }
-  .pl-bg { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .pl-cell { border-left: 1px solid var(--line); }
-  .pl-cell:last-child { border-right: 1px solid var(--line); }
-  .pl-cell.off { background: #dcdde3; } /* jour férié ou congé déclaré */
-  .pl-cell.other { background: var(--surface-soft); }
-  .pl-cell.today { background: var(--card); box-shadow: inset 0 0 0 2px var(--red); } /* aujourd'hui : contour rouge, fond neutre (le bleu se confondait avec les week-ends) */
-  .pl-body { position: relative; row-gap: 2px; padding-bottom: 4px; }
-  .pl-dn { font-size: 11px; font-weight: 600; color: var(--ink); padding: 2px 4px; grid-row: 1; }
-  .pl-dn.other { opacity: 0.45; }
-  .pl-dn.off { color: var(--ink-soft); }
-  .pl-offlbl { font-size: 9px; font-weight: 600; margin-left: 4px; color: var(--ink-soft); }
-  .pl-dn.today { justify-self: start; width: 22px; height: 22px; line-height: 22px; padding: 0; margin: 2px 3px; text-align: center; border-radius: 50%; background: var(--red); color: #fff; font-weight: 800; }
-  .pl-bar { height: 18px; line-height: 18px; margin: 0 2px; padding: 0 5px; font-size: 10.5px; border-radius: 5px; border-left: 3px solid; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; min-width: 0; }
-  .pl-bar.cont-l { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-  .pl-bar.cont-r { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-  .pl-bar.p-urgent { background: #fecaca; border-left-color: #dc2626; }
-  .pl-bar.p-high { background: #fed7aa; border-left-color: #ea580c; }
-  .pl-bar.p-medium { background: #fde68a; border-left-color: #f59e0b; }
-  .pl-bar.p-low { background: #e2e8f0; border-left-color: #94a3b8; }
-  .pl-bar.late { box-shadow: inset 0 0 0 1.5px var(--red); }
-  .pl-bar.chip { background: var(--rose-soft); border-left-color: var(--red); }
-  .pl-bar.event { background: #e0f2fe; border-left-color: #0369a1; }
-  .pl-bar.waiting { background: repeating-linear-gradient(45deg, #e5e7eb 0 5px, #f4f5f7 5px 10px); border-left-color: #9ca3af; color: var(--ink-soft); }
-  .pl-more { grid-column: 1 / -1; font-size: 10px; color: var(--ink-softer); padding: 0 6px; }
-  .pl-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
-  .pl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  #plannerMonthLabel { text-transform: none; }
+  .pl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .pl-row.pl-headrow { border-top: none; cursor: default; padding-bottom: 2px; }
+  .pl-name { flex: 1 1 180px; min-width: 0; font-size: 13px; color: var(--ink); }
+  .pl-prio { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .pl-wait { font-size: 11px; color: var(--ink-softer); margin-left: 4px; white-space: nowrap; }
+  .pl-track { flex: 3 1 320px; min-width: 0; position: relative; height: 32px; }
+  .pl-off { position: absolute; top: 0; bottom: 0; background: var(--line); opacity: .8; }
+  .pl-now { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--red); }
+  .pl-line { position: absolute; top: 22px; border-top: 1.5px dotted var(--ink-softer); opacity: .6; }
+  .pl-span { position: absolute; top: 19px; height: 8px; border-radius: 4px; background: var(--lavender); box-sizing: border-box; }
+  .pl-span.waiting { background: transparent; border: 1px dashed var(--ink-softer); }
+  .pl-span.late { background: var(--red); opacity: .55; }
+  .pl-mark { position: absolute; top: 18px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); }
+  .pl-date { position: absolute; top: 1px; font-size: 11px; line-height: 14px; color: var(--ink-soft); white-space: nowrap; }
+  .pl-date.overdue { color: var(--red); }
+  .pl-tick { position: absolute; bottom: 0; font-size: 10px; color: var(--ink-softer); white-space: nowrap; }
+  .pl-month { position: absolute; top: 0; font-size: 11px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+  .pl-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
+  .pl-legend i { display: inline-block; width: 14px; height: 8px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
   .pl-todo-wrap { margin-top: 12px; font-size: 12px; color: var(--ink-soft); }
   .pl-todo { display: inline-block; margin: 3px 4px 0 0; padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--lavender); background: var(--lavender-soft); color: var(--ink); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
   .pl-todo.waiting { border-color: var(--ink-softer); background: transparent; color: var(--ink-soft); }
@@ -2923,13 +2914,13 @@
         <div class="work-header" style="margin-bottom:6px;">
           <h2 style="margin:0;">🗓️ Planning de mes tâches</h2>
           <div class="planner-nav">
-            <button type="button" class="planner-btn" onclick="plannerNav(-1)" title="Mois précédent">◀</button>
+            <button type="button" class="planner-btn" onclick="plannerNav(-1)" title="Plus tôt">◀</button>
             <span class="planner-month" id="plannerMonthLabel"></span>
-            <button type="button" class="planner-btn" onclick="plannerNav(1)" title="Mois suivant">▶</button>
+            <button type="button" class="planner-btn" onclick="plannerNav(1)" title="Plus tard">▶</button>
             <button type="button" class="planner-btn" onclick="plannerNav(0)">Aujourd'hui</button>
           </div>
         </div>
-        <p style="color:var(--ink-soft);font-size:13px;margin:0 0 10px;">Dans une tâche (✏️), indique « Je travaille dessus du … au … » : elle apparaît ici en barre colorée, et dans le calendrier général. Touche une barre pour la modifier. Jours ouvrés seulement (lundi → vendredi) ; les jours fériés et tes congés déclarés sont en gris.</p>
+        <p style="color:var(--ink-soft);font-size:13px;margin:0 0 10px;">Une ligne par tâche sur 9 semaines (jours ouvrés). Touche une ligne pour la modifier : « Je travaille dessus du … au … » ajoute sa barre.</p>
         <div id="plannerGrid"></div>
         <div class="pl-legend" id="plannerLegend"></div>
         <div class="pl-todo-wrap" id="plannerTodo"></div>
@@ -10559,95 +10550,103 @@ function unflagClaudeMilestone(taskId, i) {
   saveState();
   renderClaudeTasks();
 }
-// ── Planning mensuel des tâches ──────────────────────────────────────────────
-// t.workStart / t.workEnd ("AAAA-MM-JJ", "" = pas planifiée) = période où Alexandra travaille sur la tâche.
-// Une tâche avec période = barre sur ses jours ; une deadline (hors fin de barre) = pastille ⏰ ; un événement = 📅.
-let _plannerMonth = null; // 1er jour du mois affiché (null = mois en cours)
+// ── Planning des tâches : une frise, une ligne par tâche ─────────────────────
+// t.workStart / t.workEnd ("AAAA-MM-JJ", "" = pas planifiée) = période où Alexandra travaille sur la tâche (barre) ;
+// deadline ou événement = losange. 9 semaines, lundi → vendredi (une date de week-end est posée sur le vendredi).
+let _plannerStart = null; // lundi de la 1re semaine affichée (null = semaine en cours)
+const PL_WEEKS = 9, PL_DAYS = PL_WEEKS * 5;
 function plannerNav(delta) {
-  const now = new Date();
-  if (!delta || !_plannerMonth) _plannerMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  if (delta) _plannerMonth = new Date(_plannerMonth.getFullYear(), _plannerMonth.getMonth() + delta, 1);
+  if (!delta) _plannerStart = null;
+  else { const d = new Date(_plannerStart || _plMonday(new Date())); d.setDate(d.getDate() + delta * 28); _plannerStart = d; }
   renderTaskPlanner();
 }
+function _plMonday(date) { const d = new Date(date); d.setHours(0,0,0,0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; }
 function renderTaskPlanner() {
   const grid = document.getElementById("plannerGrid");
   if (!grid) return;
-  if (!_plannerMonth) { const n = new Date(); _plannerMonth = new Date(n.getFullYear(), n.getMonth(), 1); }
-  const y = _plannerMonth.getFullYear(), m = _plannerMonth.getMonth();
-  document.getElementById("plannerMonthLabel").textContent = _plannerMonth.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
-  // Éléments à placer : barres (période), pastilles deadline, événements
-  const items = [];
+  const start = _plannerStart || _plMonday(new Date());
+  const startK = todayKey(start);
+  const days = [];
+  for (let i = 0; i < PL_DAYS; i++) { const d = new Date(start); d.setDate(d.getDate() + Math.floor(i / 5) * 7 + i % 5); days.push(d); }
+  const endD = new Date(start); endD.setDate(endD.getDate() + PL_WEEKS * 7 - 1);
+  const endK = todayKey(endD);
+  const short = dk => _dkDate(dk).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  // Position d'une date : nombre de jours ouvrés depuis le début (cap = 4 → week-end ramené au vendredi)
+  const pos = (dk, cap) => { const n = Math.round((_dkDate(dk) - start) / 86400000), w = Math.floor(n / 7); return w * 5 + Math.min(n - 7 * w, cap); };
+  const pc = i => +(Math.max(0, Math.min(PL_DAYS, i)) / PL_DAYS * 100).toFixed(2);
+  const todayK = todayKey();
+  document.getElementById("plannerMonthLabel").textContent = `${short(startK)} → ${short(todayKey(days[PL_DAYS - 1]))}`;
+
+  // Fond commun : fériés, congés déclarés et aujourd'hui
+  let bg = "";
+  for (let i = 0, from = -1; i <= PL_DAYS; i++) {
+    const k = i < PL_DAYS ? todayKey(days[i]) : null;
+    const off = k && (_isHoliday(k) || _isDayConge(k));
+    if (off && from < 0) from = i;
+    if (!off && from >= 0) { bg += `<div class="pl-off" style="left:${pc(from)}%;width:${pc(i - from)}%;"></div>`; from = -1; }
+  }
+  if (todayK >= startK && todayK <= endK) bg += `<div class="pl-now" style="left:${pc(pos(todayK, 5))}%;"></div>`;
+
+  // En-tête : mois et numéro de chaque lundi
+  let head = "", lastMonth = -1;
+  days.forEach((d, i) => {
+    if (i % 5 === 0) head += `<span class="pl-tick" style="left:${pc(i)}%;">${d.getDate()}</span>`;
+    if (d.getMonth() !== lastMonth) {
+      // Pas de nom de mois pour un bout de 1re semaine : il chevaucherait le suivant
+      if (!(i === 0 && days[Math.min(6, PL_DAYS - 1)].getMonth() !== d.getMonth())) head += `<span class="pl-month" style="left:${pc(i)}%;">${d.toLocaleDateString("fr-FR", { month: "long" })}</span>`;
+      lastMonth = d.getMonth();
+    }
+  });
+
+  // Lignes : tout ce qui a une date à venir (ou une échéance dépassée) ; le reste va en dessous
+  const rows = [], undated = [];
   for (const t of state.work.postdocTasks) {
     if (t.done) continue;
     const isEv = t.kind === "event";
-    const hasBar = !isEv && t.workStart && t.workEnd;
-    if (hasBar) {
-      const late = !!t.deadline && t.workEnd > t.deadline;
-      items.push({ id: t.id, start: t.workStart, end: t.workEnd, cls: "p-" + (t.priority || "medium") + (late ? " late" : "") + (_isWaiting(t) ? " waiting" : ""),
-        label: (_isWaiting(t) ? "⏳ " : "") + t.name + (t.deadline && t.workEnd === t.deadline ? " ⏰" : ""),
-        tip: t.name + " — du " + t.workStart.split("-").reverse().join("/") + " au " + t.workEnd.split("-").reverse().join("/") +
-          (t.deadline ? " · deadline " + t.deadline.split("-").reverse().join("/") : "") + (late ? " (dépasse la deadline !)" : "") });
-    }
-    if (t.deadline && !(hasBar && t.workEnd === t.deadline)) {
-      items.push({ id: t.id, start: t.deadline, end: t.deadline, cls: isEv ? "event" : _isWaiting(t) ? "chip waiting" : "chip", label: (isEv ? "📅 " : _isWaiting(t) ? "⏳ ⏰ " : "⏰ ") + t.name,
-        tip: (isEv ? "Événement : " : "Deadline : ") + t.name + " — " + t.deadline.split("-").reverse().join("/") });
-    }
+    const bar = !isEv && t.workStart && t.workEnd ? { a: t.workStart, b: t.workEnd } : null;
+    const dl = t.deadline || "";
+    if (isEv && dl < todayK) continue;
+    if (!dl && !(bar && bar.b >= startK)) { if (!isEv) undated.push(t); continue; }
+    rows.push({ t, isEv, bar, dl, sort: dl || bar.b });
   }
-  const first = new Date(y, m, 1), last = new Date(y, m + 1, 0);
-  const gridStart = new Date(first); gridStart.setDate(1 - ((first.getDay() + 6) % 7));
-  const todayK = todayKey();
-  let html = `<div class="pl-head">${["Lun","Mar","Mer","Jeu","Ven"].map(d => `<div>${d}</div>`).join("")}</div>`;
-  const MAX_LANES = 4;
-  for (let w = 0; ; w++) {
-    const ws = new Date(gridStart); ws.setDate(ws.getDate() + w * 7);
-    if (ws > last) break;
-    const days = Array.from({ length: 5 }, (_, i) => { const d = new Date(ws); d.setDate(d.getDate() + i); return d; }); // lundi → vendredi
-    if (!days.some(d => d.getMonth() === m)) continue; // semaine sans aucun jour ouvré dans ce mois (ex. 26 → 30 oct. vu de novembre)
-    const keys = days.map(d => todayKey(d));
-    const sat = new Date(ws); sat.setDate(sat.getDate() + 5); const sun = new Date(ws); sun.setDate(sun.getDate() + 6);
-    const kSat = todayKey(sat), kSun = todayKey(sun);
-    // Segments de la semaine : colonnes de début/fin, puis rangées (une pastille par rangée, sans chevauchement)
-    const segs = [];
-    for (const it of items) {
-      if (it.end >= keys[0] && it.start <= keys[4]) { // touche au moins un jour ouvré : barre coupée au vendredi
-        const a = Math.max(0, keys.findIndex(k => k >= it.start)), b = keys.map(k => k <= it.end).lastIndexOf(true);
-        segs.push({ it, a, b, contL: it.start < keys[0], contR: it.end > keys[4] });
-      } else if (it.start >= kSat && it.end <= kSun) { // entièrement un week-end : posée sur le vendredi, pour ne pas disparaître
-        segs.push({ it, a: 4, b: 4, contL: false, contR: false, suffix: it.start === it.end ? (it.start === kSat ? " (sam.)" : " (dim.)") : " (week-end)" });
+  rows.sort((x, y) => x.sort.localeCompare(y.sort));
+
+  const rowHtml = ({ t, isEv, bar, dl }) => {
+    const color = isEv ? "#0369a1" : PRIO_DOT_COLORS[t.priority || "medium"];
+    let track = bg, barShown = false;
+    if (bar && bar.b >= startK && bar.a <= endK) {
+      barShown = true;
+      const from = pos(bar.a, 5), to = pos(bar.b, 4) + 1;
+      // La partie qui dépasse l'échéance est en rouge
+      const cut = dl && bar.b > dl ? Math.max(from, pos(dl, 4) + 1) : to;
+      if (cut > from) track += `<div class="pl-span${_isWaiting(t) ? " waiting" : ""}" style="left:${pc(from)}%;width:${pc(Math.max(cut, 0)) - pc(from)}%;"></div>`;
+      if (to > cut) track += `<div class="pl-span late" style="left:${pc(cut)}%;width:${pc(to) - pc(cut)}%;"></div>`;
+    }
+    if (dl) {
+      if (dl < startK) {
+        track += `<span class="pl-date${dl < todayK ? " overdue" : ""}" style="left:0;">échéance ${dl < todayK ? "passée le " : "le "}${short(dl)}</span>`;
+      } else if (dl > endK) {
+        track += `<span class="pl-date" style="right:0;">${short(dl)} →</span>`;
+      } else {
+        const x = pc(pos(dl, 4) + .5);
+        if (!barShown) track += `<div class="pl-line" style="left:0;width:${x}%;"></div>`;
+        const place = x < 10 ? "left:0;" : x > 88 ? "right:0;" : `left:${x}%;transform:translateX(-50%);`;
+        track += `<div class="pl-mark" style="left:${x}%;background:${color};"></div><span class="pl-date${dl < todayK ? " overdue" : ""}" style="${place}">${short(dl)}</span>`;
       }
     }
-    segs.sort((p, q) => p.a - q.a || (q.b - q.a) - (p.b - p.a));
-    // Jours grisés : fériés (liste du temps de travail) et congés déclarés
-    const off = keys.map(k => _isHoliday(k) ? { lbl: "férié", tip: _holidayName(k) } : _isDayConge(k) ? { lbl: "congé", tip: "Jour de congé" } : null);
-    const lanes = [];
-    for (const sg of segs) {
-      let li = lanes.findIndex(l => l.every(o => o.b < sg.a || o.a > sg.b));
-      if (li < 0) { lanes.push([]); li = lanes.length - 1; }
-      lanes[li].push(sg); sg.lane = li;
-    }
-    const shown = segs.filter(sg => sg.lane < MAX_LANES), hidden = segs.length - shown.length;
-    html += `<div class="pl-week"><div class="pl-bg">${days.map((d, i) =>
-      `<div class="pl-cell${off[i] ? " off" : ""}${d.getMonth() !== m ? " other" : ""}${keys[i] === todayK ? " today" : ""}"></div>`).join("")}</div>
-      <div class="pl-body">${days.map((d, i) =>
-        `<div class="pl-dn${d.getMonth() !== m ? " other" : ""}${keys[i] === todayK ? " today" : ""}${off[i] ? " off" : ""}" style="grid-column:${i + 1};"${off[i] ? ` title="${escapeHtml(off[i].tip)}"` : ""}>${d.getDate()}${off[i] && keys[i] !== todayK ? `<span class="pl-offlbl">${off[i].lbl}</span>` : ""}</div>`).join("")}
-      ${shown.map(sg => `<div class="pl-bar ${sg.it.cls}${sg.contL ? " cont-l" : ""}${sg.contR ? " cont-r" : ""}"
-        style="grid-column:${sg.a + 1} / ${sg.b + 2};grid-row:${sg.lane + 2};" title="${escapeHtml(sg.it.tip)}"
-        onclick="openTaskEditModal('${sg.it.id}')">${escapeHtml(sg.it.label + (sg.suffix || ""))}</div>`).join("")}
-      ${hidden > 0 ? `<div class="pl-more" style="grid-row:${MAX_LANES + 2};">+ ${hidden} autre${hidden > 1 ? "s" : ""} cette semaine</div>` : ""}
-      </div></div>`;
-  }
-  grid.innerHTML = html;
+    const tip = t.name + (bar ? ` — travail du ${short(bar.a)} au ${short(bar.b)}` : "") + (dl ? ` — ${isEv ? "événement" : "échéance"} le ${short(dl)}` : "") + (bar && dl && bar.b > dl ? " (la période dépasse l'échéance)" : "");
+    return `<div class="pl-row" title="${escapeHtml(tip)}" onclick="openTaskEditModal(${_jsq(t.id)})">
+      <span class="pl-name"><span class="pl-prio" style="background:${color};"></span>${isEv ? "📅 " : ""}${escapeHtml(t.name)}${_isWaiting(t) ? `<span class="pl-wait">⏳ en attente</span>` : ""}</span>
+      <div class="pl-track">${track}</div></div>`;
+  };
+  grid.innerHTML = `<div class="pl-row pl-headrow"><span class="pl-name"></span><div class="pl-track">${head}</div></div>` +
+    (rows.length ? rows.map(rowHtml).join("") : `<div class="empty-state">Aucune tâche datée pour l'instant.</div>`);
   document.getElementById("plannerLegend").innerHTML =
-    `<span><i style="background:#dc2626"></i>Urgent</span><span><i style="background:#ea580c"></i>Haute</span><span><i style="background:#f59e0b"></i>Moyenne</span><span><i style="background:#94a3b8"></i>Faible</span>` +
-    `<span>⏰ deadline</span><span><i style="background:#0369a1"></i>Événement</span><span><i style="background:#dcdde3"></i>férié / congé</span><span>⏳ en attente (hachuré)</span><span style="color:var(--red);">▭ contour rouge = dépasse la deadline</span>`;
-  // Tâches pas encore placées
-  const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
-  const todo = state.work.postdocTasks.filter(t => !t.done && t.kind !== "event" && !(t.workStart && t.workEnd))
-    .sort((a, b) => _isWaiting(a) - _isWaiting(b) || (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2) || (a.deadline || "9999").localeCompare(b.deadline || "9999"));
+    `<span>◆ échéance (couleur = priorité)</span><span><i style="background:var(--lavender)"></i>période de travail</span><span><i style="background:var(--red);opacity:.55"></i>après l'échéance</span><span><i style="background:var(--red);width:2px;height:11px"></i>aujourd'hui</span><span><i style="background:var(--line)"></i>férié / congé</span>`;
   const todoEl = document.getElementById("plannerTodo");
-  todoEl.innerHTML = todo.length
-    ? `À placer sur le planning (touche pour choisir les dates) :<br>${todo.slice(0, 12).map(t =>
-        `<span class="pl-todo${_isWaiting(t) ? " waiting" : ""}" onclick="openTaskEditModal('${t.id}')">${_isWaiting(t) ? "⏳ " : ""}${escapeHtml(t.name)}</span>`).join("")}${todo.length > 12 ? ` <span style="color:var(--ink-softer);">+ ${todo.length - 12} autres</span>` : ""}`
+  todoEl.innerHTML = undated.length
+    ? `Sans date à venir (touche pour en choisir) :<br>${undated.map(t =>
+        `<span class="pl-todo${_isWaiting(t) ? " waiting" : ""}" onclick="openTaskEditModal(${_jsq(t.id)})">${_isWaiting(t) ? "⏳ " : ""}${escapeHtml(t.name)}</span>`).join("")}`
     : "";
 }
 const PRIO_DOT_COLORS = { urgent: "#dc2626", high: "#ea580c", medium: "#f59e0b", low: "#94a3b8" };
