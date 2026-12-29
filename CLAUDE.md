@@ -318,12 +318,14 @@ Style pastel féminin, doux. Arrondis généreux (12-16px). Pas de couleurs cria
 - **Commandes en menus déroulants** (17/12/2026, demande d'Alexandra : « on s'y retrouve pas, il y a plein de trucs » ; remplace les ~50 puces) : rangée 1 = `#corrOutSel` (`<select>` « J'observe », groupes Mesures / Un facteur) + « Croisé avec » (`#corrFactors`, `<details class="corr-dd">` à cases à cocher : `_corrSel` = `null` automatique « ✨ Les plus marquants » = nettes + petites (ou 3 premiers), `_corrToggleFactor`, `_corrPickAll`, `_corrPickAuto` ; état ouvert `_corrDdOpen`, se referme au clic ailleurs, défilement conservé) ; rangée 2 = trois `<select>` « En regardant » (`_corrSetLag(Number(v))`, jamais une chaîne : `"0"` est vrai), « Afficher » (filtre `_corrFilter` par niveau, compteurs sur les facteurs sélectionnés) et « Trier » (`_corrSort` par tendance / par nom). Pas de puces : ne pas en remettre (carte trop chargée). Aide repliable `.corr-help` « Comment lire ces résultats ? » : ne pas la retirer.
 - Complète le pentagone `renderWellbeingCorrelations` (qui croise sommeil / énergie / humeur / ventre / endo entre eux) sans le remplacer.
 
-### Bouton "Tout" dans Mes habitudes (Santé)
-- `_habitNb = 0` = mode "Tout" (par défaut 30)
-- `setHabitNb(0)` active le mode Tout
-- `_habitAllDays()` — scanne `state.history` pour trouver le 1er jour avec habitudes enregistrées → calcule le nombre de jours réels depuis ce jour
-- Le footer affiche "← début" au lieu de "← il y a Xj"
-- Bouton `#habitBtnAll` mis en gras quand actif (comme les boutons 30/60/90)
+### Santé : une colonne par semaine + plaquettes de pilule (29/12/2026, demandes d'Alexandra)
+- « Des cases colorées, ce n'est pas dynamique » → **Mes habitudes** : une habitude par ligne sur toute la largeur (deux côte à côte = hauteurs forcées, grand vide), une barre par semaine = nombre de jours réussis (numériques ET booléennes). Semaine en cours pâle, semaine incomplète notée « 2/2 ». `_habitNb = 0` = « Tout » (`_habitAllDays()`).
+- Le % et les colonnes partent de la **1re saisie de l'habitude** (`firstDk`), jamais du début de l'historique (une habitude de 4 jours affichait « 2 % sur 218 j »).
+- **Suivi symptômes** (échelle, oui/non, étoiles) : une colonne par semaine empilée par niveau (meilleur en bas), pastille rouge = semaine avec règles, « X % de jours bien » pour les échelles. Colonne plus courte = jours non renseignés. Les symptômes de type nombre gardent leur courbe.
+- Outils communs : `_weeksFor(nb, firstDk)`, `_weekChartHtml(weeks, hauteur, column)`, classes `.wk-*`.
+- **Suivi pilule** avec plaquette réglée : `_pillPacksHtml` (plaquette en cours en grand et numérotée, précédentes en petit selon 30/60/90/Tout, cercle rouge = oubli). Les plaquettes d'avant la date réglée sont déduites de cycle en cycle. Sans réglage : ancienne grille de cases.
+- **Routines : on garde les pastilles** (choix d'Alexandra ; couronne, soleils/lunes, fil, miroir, colonnes et « étape par étape » refusés). Parcours à paliers et blocs « 1 jour = 1 carré » non retenus.
+- « 🔗 Liens entre mes données » : Alexandra « ne comprend rien » → à simplifier beaucoup (pas encore fait).
 
 ### Balance énergétique — grisage après 5 jours sans repas
 - `renderEnergyBalance()` compte `consecutiveNoFood` : jours consécutifs (en partant d'aujourd'hui) sans `foodLog` dans l'historique

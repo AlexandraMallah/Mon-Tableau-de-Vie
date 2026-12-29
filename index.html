@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1392</title>
+<title>Mon Tableau de Vie 🌿 · v1393</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -959,6 +959,25 @@
   /* ========= NETWORK / CRM ========= */
 
   .chart-wrap { height: 240px; position: relative; }
+  /* Colonnes « une par semaine » (habitudes, symptômes) et plaquettes de pilule (Santé) */
+  .wk-chart { display: flex; align-items: flex-end; gap: clamp(2px, .6vw, 5px); }
+  .wk-col { flex: 1 1 0; min-width: 0; max-width: 80px; cursor: default; }
+  .wk-val { font-size: 11px; line-height: 16px; height: 16px; text-align: center; white-space: nowrap; color: var(--ink-soft); }
+  .wk-stack { display: flex; flex-direction: column; justify-content: flex-end; }
+  .wk-bar { flex: none; border-radius: 4px; transform-origin: bottom; animation: wkUp .6s ease-out both; }
+  .wk-lbl { position: relative; height: 18px; font-size: 10px; color: var(--ink-softer); }
+  .wk-lbl span { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+  @keyframes wkUp { from { transform: scaleY(0); } }
+  .pk-list { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .pk { background: var(--surface-soft); border-radius: 16px; padding: 10px; }
+  .pk-title { font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
+  .pk-grid { display: grid; grid-template-columns: repeat(7, 15px); gap: 3px; }
+  .pk-current { flex: 1 1 100%; }
+  .pk-current .pk-grid { grid-template-columns: repeat(7, minmax(0, 34px)); gap: 7px; justify-content: center; }
+  .pk-pill { position: relative; aspect-ratio: 1; border-radius: 50%; box-sizing: border-box; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--ink); cursor: default; }
+  .pk-flow { position: absolute; right: -1px; bottom: -1px; width: 8px; height: 8px; border-radius: 50%; border: 1px solid white; }
+  .pk:not(.pk-current) .pk-flow { width: 5px; height: 5px; }
+  @media (prefers-reduced-motion: reduce) { .wk-bar { animation: none; } }
   .chart-wrap.tall { height: 280px; }
 
   /* Légende HTML des anneaux "par catégorie" (sous chaque donut → tailles égales) */
@@ -2038,7 +2057,6 @@
   .notes-resize-handle:hover::after, .notes-resize-handle.dragging::after { background: var(--lavender); }
   .notes-back-btn { display: none; }
   @media (max-width: 640px) {
-    #habitsTrackingGrid { grid-template-columns: 1fr !important; }
     .notes-layout { grid-template-columns: 1fr; min-height: unset; gap: 10px; }
     .notes-resize-handle { display: none !important; }
     /* Par défaut sur mobile : sidebar visible, éditeur caché */
@@ -3346,7 +3364,7 @@
     </div>
 
     <!-- 🔁 Habitudes -->
-    <div class="grid-two" style="margin-top:18px;">
+    <div class="grid-two" style="margin-top:18px;align-items:start;">
       <div class="card" id="healthSkincareCard">
         <div class="card-row" style="margin-bottom:14px;">
           <h2 style="margin:0;">✨ Routines — <span id="skincareNbLabel">60</span> jours</h2>
@@ -3434,7 +3452,8 @@
           <button onclick="setHabitNb(0)"   id="habitBtnAll" class="btn-soft" style="font-size:11px;padding:4px 8px;">Tout</button>
         </div>
       </div>
-      <div id="habitsTrackingGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:18px;"></div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-bottom:10px;">1 barre = 1 semaine · le chiffre = nombre de jours réussis sur 7</div>
+      <div id="habitsTrackingGrid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px;"></div>
     </div>
 
     <!-- 🩺 Suivi symptômes perso -->
@@ -14881,6 +14900,53 @@ window.addEventListener("scroll", () => { const t = document.getElementById("hov
 function hideHoverTip() { const t = document.getElementById("hoverTip"); if (t) t.style.display = "none"; }
 
 let _pillNb = 90;
+// Plaquette en cours en grand, puis les précédentes (celles qui touchent les nbDays derniers jours).
+// Les plaquettes d'avant la date réglée sont déduites en remontant de cycle en cycle.
+function _pillPacksHtml(cfg, today, nbDays, flowColors) {
+  const len = cfg.activeDays + cfg.pauseDays;
+  if (len <= 0) return "";
+  const start = new Date(cfg.start + "T00:00:00");
+  const todayK = todayKey(today);
+  const diffDays = d => Math.round((d - start) / 86400000);
+  const from = new Date(today); from.setDate(from.getDate() - (nbDays - 1));
+  const lastPack = Math.floor(diffDays(today) / len);
+  const firstPack = Math.min(lastPack, Math.floor(diffDays(from) / len));
+  const firstTracked = Object.keys(state.history || {}).sort().find(dk => state.history[dk]?.pillTaken);
+  const isS = document.body.classList.contains("t-serieux");
+  const fmt = d => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  let html = "";
+  for (let k = lastPack; k >= firstPack; k--) {
+    const current = k === lastPack;
+    let pills = "", takenCount = 0, dueCount = 0, first, last;
+    for (let i = 0; i < len; i++) {
+      const d = new Date(start); d.setDate(d.getDate() + k * len + i);
+      const dk = todayKey(d);
+      if (i === 0) first = d;
+      last = d;
+      const taken = !!state.history[dk]?.pillTaken;
+      const flow = state.history[dk]?.cycleFlow || 0;
+      const future = dk > todayK, isToday = dk === todayK;
+      const pause = i >= cfg.activeDays;
+      const tracked = firstTracked && dk >= firstTracked;
+      if (!pause && !future && tracked && !(isToday && !taken)) { dueCount++; if (taken) takenCount++; }
+      let style;
+      if (future) style = "border:1.5px dashed var(--line);opacity:.6;";
+      else if (taken) style = `background:${isS ? "#8ab4d4" : "#c9b6f0"};`;
+      else if (pause) style = `background:${isS ? "#d8d0c0" : "#e8e2d8"};`;
+      else if (tracked && !isToday) style = "border-color:var(--red);";
+      else style = "border-color:var(--line);";
+      if (isToday) style += "outline:2.5px solid var(--accent-ink);outline-offset:2px;";
+      const state_ = future ? "à venir" : pause ? "⏸ pause" : taken ? "💊 prise" : isToday ? "pas encore prise" : tracked ? "💊 oubliée" : "non suivie";
+      const tip = (isToday ? "Aujourd'hui · " : "") + d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " · " + state_ + (flow ? " · 🩸 règles" : "");
+      pills += `<div class="pk-pill" style="${style}" data-tip="${escapeHtml(tip)}" onmouseenter="showHoverTip(event,this.dataset.tip)" onmousemove="moveHoverTip(event)" onmouseleave="hideHoverTip()">${current ? i + 1 : ""}${flow ? `<span class="pk-flow" style="background:${flowColors[flow]};"></span>` : ""}</div>`;
+    }
+    // Rien à montrer pour une plaquette entièrement antérieure au début du suivi
+    if (!current && (!firstTracked || todayKey(last) < firstTracked)) continue;
+    const title = current ? `Plaquette en cours · depuis le ${fmt(first)}` : `${fmt(first)} → ${fmt(last)} · ${takenCount}/${dueCount}`;
+    html += `<div class="pk${current ? " pk-current" : ""}"><div class="pk-title">${title}</div><div class="pk-grid">${pills}</div></div>`;
+  }
+  return `<div class="pk-list">${html}</div>`;
+}
 function setPillNb(n) {
   const allDks = Object.keys(state.history || {}).sort();
   const firstPillDk = allDks.find(dk => state.history[dk]?.pillTaken !== undefined) || allDks[0];
@@ -14946,7 +15012,14 @@ function renderPillSante() {
   }
 
   const CYCLE_DOT = ["","#ffb3c1","#e8485a","#c01030","#880010","#3a0008"];
-  calEl.innerHTML = days.map(dk => {
+  // Avec une plaquette réglée : de vraies plaquettes. Sans réglage : la grille de cases.
+  calEl.style.display = cfg ? "block" : "flex";
+  const axisEl = document.getElementById("pillLabelLeft")?.parentElement;
+  if (axisEl) axisEl.style.display = cfg ? "none" : "flex";
+  if (cfg && legendDotOubliee) { legendDotOubliee.style.background = "transparent"; legendDotOubliee.style.border = "1.5px solid var(--red)"; legendDotOubliee.style.boxSizing = "border-box"; }
+  else if (legendDotOubliee) legendDotOubliee.style.border = "none";
+  if (cfg) calEl.innerHTML = _pillPacksHtml(cfg, today, _pillNb, CYCLE_DOT);
+  else calEl.innerHTML = days.map(dk => {
     const taken = !!state.history[dk]?.pillTaken;
     const pause = _isPillPauseDay(dk);
     const flow = state.history[dk]?.cycleFlow || 0;
@@ -15010,6 +15083,51 @@ function renderPillSante() {
   }
 }
 
+// ── Colonnes par semaine (habitudes et symptômes dans Santé) ────────
+// Semaines lundi → dimanche à afficher : nb = 30/60/90 jours, 0 = tout. Jamais avant la semaine de
+// firstDk (1re saisie) ni après aujourd'hui ; les jours antérieurs à firstDk ne comptent pas.
+function _weeksFor(nb, firstDk) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const monday = d => { const m = new Date(d); m.setHours(0,0,0,0); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
+  let start = monday(firstDk ? new Date(firstDk + "T00:00:00") : today);
+  if (nb) {
+    const s = monday(today); s.setDate(s.getDate() - 7 * (Math.ceil(nb / 7) - 1));
+    if (s > start) start = s;
+  }
+  const weeks = [];
+  for (const w = new Date(start); w <= today; w.setDate(w.getDate() + 7)) {
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(w); d.setDate(d.getDate() + i);
+      const k = todayKey(d);
+      if (d <= today && (!firstDk || k >= firstDk)) days.push(k);
+    }
+    if (days.length) weeks.push({ start: new Date(w), days });
+  }
+  return weeks;
+}
+// column(semaine, index) → { top: texte au-dessus, body: segments, tip: infobulle }
+function _weekChartHtml(weeks, height, column) {
+  const n = weeks.length;
+  return `<div class="wk-chart">` + weeks.map((w, i) => {
+    const c = column(w, i);
+    const m = w.start.getMonth();
+    let lbl = "";
+    if (n <= 13) {
+      if ((n - 1 - i) % (n <= 6 ? 1 : 3) === 0) lbl = w.start.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    } else if (i === 0 ? weeks[2].start.getMonth() === m : weeks[i - 1].start.getMonth() !== m) {
+      lbl = w.start.toLocaleDateString("fr-FR", { month: "short" });
+    }
+    return `<div class="wk-col" data-tip="${escapeHtml(c.tip)}" onmouseenter="showHoverTip(event,this.dataset.tip)" onmousemove="moveHoverTip(event)" onmouseleave="hideHoverTip()">
+      <div class="wk-val">${n <= 13 ? (c.top || "") : ""}</div>
+      <div class="wk-stack" style="height:${height}px;">${c.body}</div>
+      <div class="wk-lbl">${lbl ? `<span>${lbl}</span>` : ""}</div></div>`;
+  }).join("") + `</div>`;
+}
+function _weekLabel(w) {
+  return "Semaine du " + w.start.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
 // ── Suivi habitudes dans Santé ──────────────────────────────────────
 let _habitNb = 90;
 const _HABIT_SKIP = new Set(["h-eau","h-pas","h-pilule","h-skincare-matin","h-skincare-soir","h-calories","h-cal-dep"]);
@@ -15060,20 +15178,14 @@ function renderHabitsTracking() {
     days.push(todayKey(d));
   }
 
-  const isOdd = habits.length % 2 === 1;
-  el.innerHTML = habits.map((h, hIdx) => {
-    const spanFull = isOdd && hIdx === habits.length - 1;
-    const gridSpan = spanFull ? 'grid-column:1/-1;' : '';
-    // wrap chaque habitude dans un conteneur qui gère le span
-    // min-width:0 empêche le contenu (ex: barres du graphique numérique) de forcer
-    // la colonne de grille à s'élargir au-delà de l'écran sur mobile.
-    const _wrapStart = `<div style="min-width:0;${gridSpan}">`;
-    const _wrapEnd = `</div>`;
-    h = h; // reassign suppressed warning
+  el.innerHTML = habits.map(h => {
     const isNumeric = h.type === "numeric";
     const target = h.target || 1;
     const col = _habitColor(h.id);
-    const colDark = col.replace(/f/g, "c");
+    const isDone = dk => {
+      const val = state.history[dk]?.habits?.[h.id];
+      return isNumeric ? (Number(val)||0) >= target : !!val;
+    };
 
     // Calcul streak & stats
     let streak = 0, bestStreak = 0, cur = 0, doneCount = 0;
@@ -15092,72 +15204,43 @@ function renderHabitsTracking() {
       if (done) streak++;
       else break;
     }
-    const doneInPeriod = days.filter(dk => {
-      const val = state.history[dk]?.habits?.[h.id];
-      return isNumeric ? (Number(val)||0) >= target : !!val;
-    }).length;
-    const pct = days.length ? Math.round(doneInPeriod / days.length * 100) : 0;
+    // Depuis la 1re saisie seulement : une habitude créée il y a 4 jours ne doit pas être
+    // jugée sur les mois d'avant.
+    const firstDk = allDks.find(dk => state.history[dk]?.habits?.[h.id] !== undefined);
+    const periodDays = firstDk ? days.filter(dk => dk >= firstDk) : [];
+    const pct = periodDays.length ? Math.round(periodDays.filter(isDone).length / periodDays.length * 100) : 0;
 
-    // Grille de cases
-    let gridHtml = "";
-    if (!isNumeric) {
-      // Cases colorées (booléen)
-      gridHtml = `<div style="display:flex;flex-wrap:wrap;gap:3px;">` +
-        days.map(dk => {
-          const val = state.history[dk]?.habits?.[h.id];
-          const done = !!val;
-          const isToday = dk === todayKey(today);
-          const [yy,mm,dd] = dk.split("-").map(Number);
-          const label = new Date(yy,mm-1,dd).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
-          const bg = isToday ? (done ? col.replace(/#/,"#") : "#dde8f5") : done ? col : "#f0eef5";
-          const op = done || isToday ? "1" : "0.45";
-          const border = isToday ? "2px solid #888" : "2px solid transparent";
-          return `<div data-tip="${label} · ${done?"✓ réalisée":"✗ non faite"}" onmouseenter="showHoverTip(event,this.dataset.tip)" onmousemove="moveHoverTip(event)" onmouseleave="hideHoverTip()" style="width:16px;height:16px;border-radius:4px;background:${bg};opacity:${op};border:${border};box-sizing:border-box;cursor:default;"></div>`;
-        }).join("") + `</div>`;
-    } else {
-      // Mini barres CSS (numérique)
-      const maxVal = Math.max(target * 1.5, ...days.map(dk => Number(state.history[dk]?.habits?.[h.id]||0)));
-      gridHtml = `<div style="display:flex;align-items:flex-end;gap:2px;height:48px;position:relative;overflow-x:auto;">` +
-        `<div style="position:absolute;bottom:${Math.round((target/maxVal)*100)}%;left:0;right:0;border-top:1.5px dashed ${col};opacity:0.7;pointer-events:none;"></div>` +
-        days.map(dk => {
-          const val = Number(state.history[dk]?.habits?.[h.id]||0);
-          const done = val >= target;
-          const hPct = maxVal > 0 ? Math.min(100, Math.round((val/maxVal)*100)) : 0;
-          const isToday = dk === todayKey(today);
-          const [yy,mm,dd] = dk.split("-").map(Number);
-          const label = new Date(yy,mm-1,dd).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"});
-          const tip = `${label} · ${val} ${h.unit||""} (objectif ${target})`;
-          const barCol = isToday ? "var(--accent-ink)" : done ? col : (val > 0 ? "#ffe4b5" : "#f0eef5");
-          const op = val > 0 || isToday ? "1" : "0.4";
-          return `<div data-tip="${tip}" onmouseenter="showHoverTip(event,this.dataset.tip)" onmousemove="moveHoverTip(event)" onmouseleave="hideHoverTip()" style="flex:1;min-width:2px;max-width:14px;height:${Math.max(hPct,val>0?8:3)}%;background:${barCol};border-radius:3px 3px 0 0;opacity:${op};cursor:default;align-self:flex-end;"></div>`;
-        }).join("") + `</div>`;
-    }
+    const weeks = _weeksFor(_habitNb, firstDk);
+    const chart = !firstDk
+      ? `<p style="color:var(--ink-soft);font-size:12px;font-style:italic;margin:0;">Pas encore de saisie.</p>`
+      : _weekChartHtml(weeks, 70, (w, i) => {
+          const done = w.days.filter(isDone).length;
+          const current = i === weeks.length - 1;
+          const total = isNumeric ? w.days.reduce((s, dk) => s + (Number(state.history[dk]?.habits?.[h.id]) || 0), 0) : 0;
+          return {
+            top: w.days.length < 7 ? `${done}/${w.days.length}` : `${done}`,
+            body: `<div class="wk-bar" style="height:${Math.max(done * 10, 2)}px;background:${col};opacity:${current ? .5 : 1};"></div>`,
+            tip: `${_weekLabel(w)} : ${done} jour${done > 1 ? "s" : ""} sur ${w.days.length}` + (total ? ` · ${total} ${h.unit||""}` : "") + (current ? " (en cours)" : "")
+          };
+        });
 
-    return _wrapStart + `<div style="padding:14px;background:white;border-radius:14px;border:1px solid var(--line);height:100%;box-sizing:border-box;">
+    const stat = (label, value, color) => `<div style="text-align:center;">
+            <div style="font-size:9px;color:var(--ink-softer);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">${label}</div>
+            <strong style="font-size:16px;font-weight:700;color:${color};">${value}</strong>
+          </div>`;
+    return `<div style="min-width:0;padding:14px;background:white;border-radius:14px;border:1px solid var(--line);">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
         <span style="font-size:18px;">${h.emoji||"✨"}</span>
         <span style="font-size:14px;font-weight:700;color:var(--ink);flex:1;">${escapeHtml(h.name)}</span>
         ${isNumeric ? `<span style="font-size:11px;color:var(--ink-softer);">obj. ${target} ${h.unit||""}/j</span>` : ""}
         <div style="display:flex;gap:14px;">
-          <div style="text-align:center;">
-            <div style="font-size:9px;color:var(--ink-softer);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Streak</div>
-            <strong style="font-size:16px;font-weight:700;color:${col.replace(/f/g,"9")};">${streak}j</strong>
-          </div>
-          <div style="text-align:center;">
-            <div style="font-size:9px;color:var(--ink-softer);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">${_habitNb===0?_nbDays+"j":_habitNb+"j"}</div>
-            <strong style="font-size:16px;font-weight:700;color:#4d9c7e;">${pct}%</strong>
-          </div>
-          <div style="text-align:center;">
-            <div style="font-size:9px;color:var(--ink-softer);font-weight:700;text-transform:uppercase;letter-spacing:.05em;">Record</div>
-            <strong style="font-size:16px;font-weight:700;color:var(--ink-soft);">${bestStreak}j</strong>
-          </div>
+          ${stat("Streak", streak + "j", "var(--accent-ink)")}
+          ${stat(periodDays.length + "j", pct + "%", "var(--green)")}
+          ${stat("Record", bestStreak + "j", "var(--ink-soft)")}
         </div>
       </div>
-      ${gridHtml}
-      <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--ink-softer);">
-        <span>← ${_habitNb===0?"début":"il y a "+_habitNb+" jours"}</span><span>aujourd'hui →</span>
-      </div>
-    </div>` + _wrapEnd;
+      ${chart}
+    </div>`;
   }).join("");
 }
 
@@ -15247,25 +15330,43 @@ function renderCustomSymptomsSante() {
       // Graphique ligne pour les valeurs numériques
       return `<div>${header}<div class="chart-wrap" style="height:140px;"><canvas id="symChart_${sym.id}"></canvas></div>${sep}</div>`;
     } else {
-      // Grille de points pour échelle / booléen / étoiles
-      const dotsHtml = dates30.map(d => {
-        const k = todayKey(d);
-        const val = state.history[k]?.[sym.id];
-        const hasVal = val !== undefined && val !== null;
-        let bg;
-        if (!hasVal) bg = "var(--line)";
-        else if (sym.type === "boolean") bg = val ? symGood : symBad;
-        else if (sym.type === "rating") bg = _isSymS ? `hsl(${Math.round(120 - (val-1)*24)},38%,55%)` : `hsl(${Math.round(120 - (val-1)*24)},60%,72%)`;
-        else bg = levelColors[Math.min(4, Number(val) || 0)];
-        const isToday = k === todayK;
-        const lbl = d.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}) + (hasVal ? " · " + val : "");
-        return `<div data-tip="${lbl}" onmouseenter="showHoverTip(event,this.dataset.tip)" onmousemove="moveHoverTip(event)" onmouseleave="hideHoverTip()" style="width:16px;height:16px;border-radius:3px;flex-shrink:0;background:${bg};${isToday?"outline:2px solid var(--lavender);outline-offset:1px;":""}"></div>`;
-      }).join("");
-      const legend = sym.type === "boolean"
-        ? `<span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:${symGood};display:inline-block;"></span>Oui</span><span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:${symBad};display:inline-block;"></span>Non</span>`
-        : `<span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:${symGood};display:inline-block;"></span>Bien</span><span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:${symBad};display:inline-block;"></span>Intense</span>`;
-      return `<div>${header}<div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:6px;">${dotsHtml}</div>
-        <div style="display:flex;gap:8px;font-size:10px;color:var(--ink-softer);">${legend}<span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--line);display:inline-block;"></span>Non renseigné</span></div>${sep}</div>`;
+      // Une colonne par semaine, empilée par niveau (échelle / booléen / étoiles)
+      let cats;
+      if (sym.type === "boolean") cats = [["Oui", symGood, v => !!v], ["Non", symBad, v => !v]];
+      else if (sym.type === "rating") cats = [1,2,3,4,5].map(n => [`${n}/5`, _isSymS ? `hsl(${120 - (n-1)*24},38%,55%)` : `hsl(${120 - (n-1)*24},60%,72%)`, v => Number(v) === n]);
+      else cats = _SYMPTOM_LBLS.map((l, n) => [l, levelColors[n], v => Math.min(4, Number(v) || 0) === n]);
+      const has = dk => { const v = state.history[dk]?.[sym.id]; return v !== undefined && v !== null; };
+      const firstDk = Object.keys(state.history || {}).sort().find(has);
+      if (!firstDk) return `<div>${header}<p style="color:var(--ink-soft);font-size:12px;font-style:italic;margin:0;">Pas encore de saisie.</p>${sep}</div>`;
+      const weeks = _weeksFor(_symptomNb, firstDk);
+      let good = 0, filled = 0, anyFlow = false;
+      const chart = _weekChartHtml(weeks, 84, w => {
+        const vals = w.days.filter(has).map(dk => state.history[dk][sym.id]);
+        const counts = cats.map(c => vals.filter(c[2]).length);
+        if (sym.type !== "rating") { good += counts[0]; filled += vals.length; }
+        const flow = w.days.some(dk => state.history[dk]?.cycleFlow > 0);
+        anyFlow = anyFlow || flow;
+        const parts = cats.map((c, n) => counts[n] ? `${counts[n]} j ${c[0]}` : "").filter(Boolean);
+        const empty = w.days.length - vals.length;
+        if (empty) parts.push(`${empty} non renseigné${empty > 1 ? "s" : ""}`);
+        // La pastille de règles est dans la colonne (visible aussi sur les longues périodes) ;
+        // le meilleur niveau est en bas
+        const dot = flow ? `<div style="width:6px;height:6px;border-radius:50%;background:var(--red);margin:0 auto auto;flex:none;"></div>` : "";
+        return {
+          body: dot + cats.map((c, n) => counts[n] ? `<div class="wk-bar" style="height:${counts[n]*11 - 2}px;margin-top:2px;background:${c[1]};"></div>` : "").reverse().join(""),
+          tip: `${_weekLabel(w)} : ${parts.join(" · ")}` + (flow ? " · règles" : "")
+        };
+      });
+      const sw = (c, round) => `<span style="width:10px;height:10px;border-radius:${round ? "50%" : "2px"};background:${c};display:inline-block;"></span>`;
+      const legend = (sym.type === "boolean"
+          ? `<span>${sw(symGood)} Oui</span><span>${sw(symBad)} Non</span>`
+          : sym.type === "rating" ? `<span>1/5 ${cats.map(c => sw(c[1])).join(" ")} 5/5</span>`
+          : `<span>Bien ${cats.map(c => sw(c[1])).join(" ")} Intense</span>`)
+        + (anyFlow ? `<span>${sw("var(--red)", true)} Semaine avec règles</span>` : "")
+        + `<span>Colonne plus courte = jours non renseignés</span>`;
+      const summary = filled && sym.type === "scale" ? `<div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px;">${Math.round(good / filled * 100)}\u00a0% de jours « bien » sur les jours renseignés</div>` : "";
+      return `<div>${header}${summary}${chart}
+        <div style="display:flex;gap:4px 12px;flex-wrap:wrap;font-size:10px;color:var(--ink-softer);margin-top:4px;">${legend}</div>${sep}</div>`;
     }
   }).join("");
 
