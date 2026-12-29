@@ -233,6 +233,7 @@ Style pastel féminin, doux. Arrondis généreux (12-16px). Pas de couleurs cria
 
 ### Tâches (section Travail → Tâches)
 - Triées par urgence puis deadline
+- **Recherche par nom** (29/12/2026, demande d'Alexandra pour retrouver une tâche déjà validée) : champ `#taskSearch` au-dessus de la liste, lu par `renderTasks` ; porte sur toutes les tâches, faites comprises, tous les mots doivent être dans le nom, sans accents ni majuscules (`_normName`). Il prime sur les filtres date / bilan, qui le vident quand on les utilise.
 - Priorités : `urgent` 🚨 / `high` 🔴 / `medium` 🟠 / `low` ⚪
 - **Jalons** : `t.milestones = [{ name, done }]` — auto-calcule le % d'avancement
 - **Progression manuelle** : `t.progress` (0-100) si pas de jalons
