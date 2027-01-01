@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1397</title>
+<title>Mon Tableau de Vie 🌿 · v1398</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -942,6 +942,10 @@
   .dk-btn { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 15px; cursor: pointer; font-family: inherit; }
   .dk-total { margin-top: 8px; font-size: 13px; color: var(--ink); }
   .dk-note { margin-top: 2px; font-size: 11px; color: var(--ink-soft); }
+  .al-n { font-size: 12px; font-weight: 700; text-align: center; color: var(--ink); }
+  .al-ok { width: 20px; height: 20px; margin: 0 auto 2px; border-radius: 50%; background: var(--mint); color: #04342C; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .al-limit { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--red); pointer-events: none; }
+  .al-limit span { position: absolute; right: 0; bottom: 2px; padding: 0 3px; border-radius: 4px; background: var(--card); font-size: 10px; color: var(--red); }
   .wk-chart { display: flex; align-items: flex-end; gap: clamp(2px, .6vw, 5px); }
   .wk-col { flex: 1 1 0; min-width: 0; max-width: 80px; cursor: default; }
   .wk-val { font-size: 11px; line-height: 16px; height: 16px; text-align: center; white-space: nowrap; color: var(--ink-soft); }
@@ -3424,7 +3428,7 @@
           <button onclick="setHabitNb(0)"   id="habitBtnAll" class="btn-soft" style="font-size:11px;padding:4px 8px;">Tout</button>
         </div>
       </div>
-      <div style="font-size:12px;color:var(--ink-soft);margin-bottom:10px;">1 barre = 1 semaine · le chiffre = nombre de jours réussis sur 7</div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-bottom:10px;">1 barre = 1 semaine · le chiffre = nombre de jours réussis sur 7 (pour « Sans alcool » : les verres bus)</div>
       <div id="habitsTrackingGrid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:14px;"></div>
     </div>
 
@@ -14391,7 +14395,7 @@ function _drinkAdd(name, cl, deg, emoji) {
   if (!day.drinks) day.drinks = [];
   day.drinks.push({ id: "dr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), name, cl, deg, emoji });
   // Un verre noté décoche l'habitude « Sans alcool » de ce jour
-  (state.habits || []).filter(h => h.type !== "numeric" && _normName(h.name).includes("sans alcool"))
+  (state.habits || []).filter(_isAlcoholHabit)
     .forEach(h => { if (!day.habits) day.habits = {}; day.habits[h.id] = false; });
   saveState(); renderDrinks(); renderHabits(); renderRings();
 }
@@ -15149,6 +15153,71 @@ function _weekLabel(w) {
   return "Semaine du " + w.start.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
+// ── « Sans alcool » dans Santé : jours d'affilée, médaille, verres par semaine ──
+function _isAlcoholHabit(h) { return h.type !== "numeric" && _normName(h.name).includes("sans alcool"); }
+// Séries de jours réussis d'affilée, jour de calendrier par jour de calendrier, depuis firstDk.
+// Aujourd'hui pas encore coché ne coupe rien, sauf si isBroken le dit (un verre déjà noté).
+function _habitRuns(isDone, firstDk, isBroken) {
+  const runs = [], todayDk = todayKey();
+  if (!firstDk) return runs;
+  let run = null;
+  for (const d = new Date(firstDk + "T12:00:00"); todayKey(d) <= todayDk; d.setDate(d.getDate() + 1)) {
+    const dk = todayKey(d);
+    if (isDone(dk)) {
+      if (!run) runs.push(run = { n: 0, cut: false });
+      run.n++;
+    } else if (run && (dk !== todayDk || (isBroken && isBroken(dk)))) { run.cut = true; run = null; }
+  }
+  return runs;
+}
+function _runStreak(runs) { const r = runs[runs.length - 1]; return r && !r.cut ? r.n : 0; }
+function _runRecord(runs) { return Math.max(0, ...runs.map(r => r.n)); }
+// Une médaille par semaine entière : bronze, argent, or, puis violette
+function _weekMedalSvg(w) {
+  const [fill, ink] = [["#F5C4B3", "#993C1D"], ["#D1D1D1", "#5E5E5E"], ["#FAC775", "#854F0B"], ["#CECBF6", "#534AB7"]][Math.min(w, 4) - 1] || ["none", "#a8a2b8"];
+  const ribbons = w ? `<path d="M10 26l-5 22 9-5 6 6 4-19z" fill="#ED93B1"/><path d="M36 26l5 22-9-5-6 6-4-19z" fill="#AFA9EC"/>` : "";
+  return `<svg width="46" height="50" viewBox="0 0 46 50" role="img" aria-label="${w ? `Médaille ${w} semaine${w > 1 ? "s" : ""}` : "Pas encore de médaille"}" style="flex:none;">
+    ${ribbons}<circle cx="23" cy="20" r="18" fill="${fill}" stroke="${ink}" stroke-width="2" ${w ? "" : 'stroke-dasharray="4 4"'}/>
+    ${w ? `<text x="23" y="26" text-anchor="middle" font-size="17" font-weight="700" fill="${ink}">${w}</text>` : ""}</svg>`;
+}
+function _alcoholHtml(h) {
+  const dks = Object.keys(state.history || {}).sort();
+  const firstDk = dks.find(dk => state.history[dk]?.habits?.[h.id] !== undefined || state.history[dk]?.drinks?.length);
+  if (!firstDk) return `<p style="color:var(--ink-soft);font-size:12px;font-style:italic;margin:0;">Pas encore de saisie.</p>`;
+  const drank = dk => !!state.history[dk]?.drinks?.length;
+  const sober = dk => !!state.history[dk]?.habits?.[h.id] && !drank(dk);
+  const runs = _habitRuns(sober, firstDk, drank);
+  const streak = _runStreak(runs), record = _runRecord(runs);
+  const medal = Math.floor(streak / 7), next = medal + 1;
+  const plural = (n, w) => `${n}\u00a0${w}${n > 1 ? "s" : ""}`;
+
+  const weeks = _weeksFor(_habitNb, firstDk);
+  const units = weeks.map(w => w.days.reduce((s, dk) => s + _drinkGrams(state.history[dk]?.drinks), 0) / 10);
+  const px = 100 / Math.max(12, ...units); // hauteur d'un verre standard
+  const chart = _weekChartHtml(weeks, 120, (w, i) => {
+    const u = units[i], soberDays = w.days.filter(sober).length;
+    const current = i === weeks.length - 1;
+    const body = u
+      ? `${weeks.length <= 13 ? `<div class="al-n">${_drinkNum(u)}</div>` : ""}<div class="wk-bar" style="height:${Math.max(u * px, 3)}px;background:${u > 10 ? "#F0997B" : "var(--lavender)"};"></div>`
+      : soberDays ? `<div class="al-ok">✓</div>` : "";
+    return {
+      body,
+      tip: `${_weekLabel(w)} : ${u ? `${_drinkNum(u)} verre${u >= 2 ? "s" : ""} standard` : "aucune boisson notée"} · ${plural(soberDays, "jour")} sans alcool` + (current ? " (en cours)" : "")
+    };
+  });
+
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <div style="flex:1 1 0;min-width:0;">
+        <div style="font-size:22px;font-weight:700;color:var(--ink);">${plural(streak, "jour")} sans alcool</div>
+        <div style="font-size:12px;color:var(--ink-soft);">encore ${plural(next * 7 - streak, "jour")} pour ${plural(next, "semaine")} · record\u00a0: ${plural(record, "jour")}</div>
+      </div>
+      ${_weekMedalSvg(medal)}
+    </div>
+    <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:4px;">Verres par semaine</div>
+    <div style="position:relative;">${chart}<div class="al-limit" style="bottom:${18 + 10 * px}px;"><span>repère : 10</span></div></div>
+    <div style="font-size:11px;color:var(--ink-soft);">✓ = aucune boisson notée cette semaine · en verres standard (10\u00a0g d'alcool)</div>`;
+}
+
 // ── Suivi habitudes dans Santé ──────────────────────────────────────
 let _habitNb = 90;
 const _HABIT_SKIP = new Set(["h-eau","h-pas","h-pilule","h-skincare-matin","h-skincare-soir","h-calories","h-cal-dep"]);
@@ -15200,6 +15269,7 @@ function renderHabitsTracking() {
   }
 
   el.innerHTML = habits.map(h => {
+    if (_isAlcoholHabit(h)) return `<div style="min-width:0;padding:14px;background:white;border-radius:14px;border:1px solid var(--line);">${_alcoholHtml(h)}</div>`;
     const isNumeric = h.type === "numeric";
     const target = h.target || 1;
     const col = _habitColor(h.id);
@@ -15208,28 +15278,14 @@ function renderHabitsTracking() {
       return isNumeric ? (Number(val)||0) >= target : !!val;
     };
 
-    // Calcul streak & stats
-    let streak = 0, bestStreak = 0, cur = 0, doneCount = 0;
     const allDks = Object.keys(state.history||{}).sort();
-    for (const dk of allDks) {
-      const val = state.history[dk]?.habits?.[h.id];
-      const done = isNumeric ? (Number(val)||0) >= target : !!val;
-      if (done) { cur++; bestStreak = Math.max(bestStreak, cur); } else cur = 0;
-    }
-    // streak courant (depuis aujourd'hui en remontant)
-    for (let i = 0; i < allDks.length; i++) {
-      const dk = allDks[allDks.length - 1 - i];
-      if (dk > todayKey(today)) continue;
-      const val = state.history[dk]?.habits?.[h.id];
-      const done = isNumeric ? (Number(val)||0) >= target : !!val;
-      if (done) streak++;
-      else break;
-    }
     // Depuis la 1re saisie seulement : une habitude créée il y a 4 jours ne doit pas être
     // jugée sur les mois d'avant.
     const firstDk = allDks.find(dk => state.history[dk]?.habits?.[h.id] !== undefined);
     const periodDays = firstDk ? days.filter(dk => dk >= firstDk) : [];
     const pct = periodDays.length ? Math.round(periodDays.filter(isDone).length / periodDays.length * 100) : 0;
+    const runs = _habitRuns(isDone, firstDk);
+    const streak = _runStreak(runs), bestStreak = _runRecord(runs);
 
     const weeks = _weeksFor(_habitNb, firstDk);
     const chart = !firstDk
