@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1396</title>
+<title>Mon Tableau de Vie 🌿 · v1397</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -931,6 +931,17 @@
 
   .chart-wrap { height: 240px; position: relative; }
   /* Colonnes « une par semaine » (habitudes, symptômes) et plaquettes de pilule (Santé) */
+  .dk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .dk-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-family: inherit; font-size: 12px; color: var(--ink); cursor: pointer; }
+  .dk-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .dk-form input { min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 13px; color: var(--ink); background: var(--card); flex: 1 1 64px; }
+  .dk-form #drinkName { flex: 3 1 140px; }
+  .dk-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+  .dk-row > span:first-child { flex: 1; min-width: 0; }
+  .dk-row small { color: var(--ink-soft); }
+  .dk-btn { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 15px; cursor: pointer; font-family: inherit; }
+  .dk-total { margin-top: 8px; font-size: 13px; color: var(--ink); }
+  .dk-note { margin-top: 2px; font-size: 11px; color: var(--ink-soft); }
   .wk-chart { display: flex; align-items: flex-end; gap: clamp(2px, .6vw, 5px); }
   .wk-col { flex: 1 1 0; min-width: 0; max-width: 80px; cursor: default; }
   .wk-val { font-size: 11px; line-height: 16px; height: 16px; text-align: center; white-space: nowrap; color: var(--ink-soft); }
@@ -2350,6 +2361,22 @@
           <button class="edit-only" onclick="_addHabit()" style="padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--ink-soft);font-size:12px;cursor:pointer;font-family:inherit;">+ Habitude</button>
         </div>
         <div class="habit-list" id="habitList"></div>
+        <div style="height:1px;background:var(--line);margin:14px 0;"></div>
+        <div id="drinksSection">
+          <div class="card-row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <h2 style="margin:0;font-size:15px;">🍷 Mes verres</h2>
+            <span id="drinksBadge" style="font-size:12px;color:var(--ink-soft);"></span>
+          </div>
+          <div class="dk-chips" id="drinkChips"></div>
+          <div id="drinkForm" class="dk-form" style="display:none;">
+            <input type="text" id="drinkName" placeholder="Nom (ex. Kir)" aria-label="Nom de la boisson" />
+            <input type="text" inputmode="decimal" id="drinkCl" placeholder="cl" aria-label="Quantité en cl" />
+            <input type="text" inputmode="decimal" id="drinkDeg" placeholder="degrés" aria-label="Degré d'alcool" />
+            <button type="button" class="dk-chip" onclick="addCustomDrink()">Ajouter</button>
+            <div id="drinkCustomList" style="flex-basis:100%;"></div>
+          </div>
+          <div id="drinkList"></div>
+        </div>
         <div style="height:1px;background:var(--line);margin:14px 0;"></div>
         <div class="card-row" style="margin-bottom:10px;">
           <h2 style="margin:0;font-size:15px;cursor:pointer;" onclick="_goToHealth('healthSkincareCard')" title="Voir dans Santé">✨ Routines <span style="font-size:11px;color:var(--ink-softer);">↗</span></h2>
@@ -8274,7 +8301,7 @@ function navToToday() {
   renderTodayNav();
   renderTodayView();
 }
-function renderTodayView() { renderTodayNav(); renderRings(); renderHabits(); renderWellbeing(); renderPill(); renderCycle(); renderCycleDetailed(); renderTodoToday(); renderSkincare(); renderJournal(); renderFoodLog(); }
+function renderTodayView() { renderTodayNav(); renderRings(); renderHabits(); renderDrinks(); renderWellbeing(); renderPill(); renderCycle(); renderCycleDetailed(); renderTodoToday(); renderSkincare(); renderJournal(); renderFoodLog(); }
 
 /* ========= WORK :: POSTDOC PROJECTS ========= */
 // Filtres pour identifier les projets "majeurs" qui ont leur propre sous-onglet
@@ -14345,6 +14372,93 @@ function _syncFeatureSections() {
   if (typeof renderHabits === "function") renderHabits();
   if (typeof renderSkincare === "function") renderSkincare();
 }
+// ── Mes verres : day.drinks = [{id, name, emoji, cl, deg}] (une entrée par verre) ──
+// Alcool pur en grammes = cl × degré × 0,08. 1 verre standard = 10 g.
+const _DRINKS = [
+  { name: "Vin blanc", emoji: "🥂", cl: 12, deg: 12 },
+  { name: "Vin rouge", emoji: "🍷", cl: 12, deg: 13 },
+  { name: "Bière", emoji: "🍺", cl: 25, deg: 5 },
+  { name: "Gin tonic", emoji: "🍸", cl: 4, deg: 40, of: "de gin" },
+  { name: "Mojito", emoji: "🍹", cl: 5, deg: 40, of: "de rhum" },
+  { name: "Champagne", emoji: "🍾", cl: 12, deg: 12 },
+  { name: "Spritz", emoji: "🍊", cl: 15, deg: 11 }
+];
+function _allDrinkTypes() { return [..._DRINKS, ...(state.customDrinks || []).map(d => ({ ...d, emoji: "🥃" }))]; }
+function _drinkGrams(list) { return (list || []).reduce((s, d) => s + d.cl * d.deg * 0.08, 0); }
+function _drinkNum(n) { return n.toLocaleString("fr-FR", { maximumFractionDigits: 1 }); }
+function _drinkAdd(name, cl, deg, emoji) {
+  const day = getToday();
+  if (!day.drinks) day.drinks = [];
+  day.drinks.push({ id: "dr-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), name, cl, deg, emoji });
+  // Un verre noté décoche l'habitude « Sans alcool » de ce jour
+  (state.habits || []).filter(h => h.type !== "numeric" && _normName(h.name).includes("sans alcool"))
+    .forEach(h => { if (!day.habits) day.habits = {}; day.habits[h.id] = false; });
+  saveState(); renderDrinks(); renderHabits(); renderRings();
+}
+function addDrink(i) { const d = _allDrinkTypes()[i]; if (d) _drinkAdd(d.name, d.cl, d.deg, d.emoji); }
+function removeDrink(id) {
+  const day = getToday();
+  day.drinks = (day.drinks || []).filter(d => d.id !== id);
+  saveState(); renderDrinks();
+}
+function toggleDrinkForm() {
+  const f = document.getElementById("drinkForm");
+  f.style.display = f.style.display === "none" ? "" : "none";
+}
+function addCustomDrink() {
+  const name = document.getElementById("drinkName").value.trim();
+  const num = id => parseFloat(document.getElementById(id).value.replace(",", "."));
+  const cl = num("drinkCl"), deg = num("drinkDeg");
+  if (!name) return _needField("drinkName", "Indique le nom de la boisson");
+  if (!(cl > 0 && cl <= 200)) return _needField("drinkCl", "Indique la quantité en cl");
+  if (!(deg > 0 && deg <= 96)) return _needField("drinkDeg", "Indique le degré d'alcool");
+  if (!state.customDrinks) state.customDrinks = [];
+  state.customDrinks.push({ id: "dt-" + Date.now(), name, cl, deg });
+  ["drinkName", "drinkCl", "drinkDeg"].forEach(id => document.getElementById(id).value = "");
+  toggleDrinkForm();
+  _drinkAdd(name, cl, deg, "🥃");
+}
+// Retire la boisson des boutons ; les verres déjà notés restent
+function removeCustomDrink(id) {
+  state.customDrinks = (state.customDrinks || []).filter(d => d.id !== id);
+  saveState(); renderDrinks();
+}
+function renderDrinks() {
+  const chips = document.getElementById("drinkChips");
+  if (!chips) return;
+  chips.innerHTML = _allDrinkTypes().map((d, i) =>
+    `<button type="button" class="dk-chip" onclick="addDrink(${i})" title="${d.cl} cl ${d.of || ""} à ${d.deg} %">${d.emoji} ${escapeHtml(d.name)}</button>`
+  ).join("") + `<button type="button" class="dk-chip" onclick="toggleDrinkForm()">＋ Autre</button>`;
+  document.getElementById("drinkCustomList").innerHTML = (state.customDrinks || []).map(d =>
+    `<div class="dk-row"><span>🥃 ${escapeHtml(d.name)} <small>${_drinkNum(d.cl)}\u00a0cl à ${_drinkNum(d.deg)}\u00a0%</small></span><button type="button" class="dk-btn" onclick="removeCustomDrink(${_jsq(d.id)})" aria-label="Retirer des boutons">✕</button></div>`
+  ).join("");
+
+  const list = getToday().drinks || [];
+  const groups = new Map();
+  list.forEach(d => { const k = [d.name, d.cl, d.deg].join("|"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
+  const grams = _drinkGrams(list);
+  // 7 jours se terminant au jour affiché
+  const end = new Date(getSelectedDayKey() + "T12:00:00");
+  let week = 0, weekDays = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(end); d.setDate(d.getDate() - i);
+    const g = _drinkGrams(state.history[todayKey(d)]?.drinks);
+    if (g) { week += g; weekDays++; }
+  }
+  document.getElementById("drinksBadge").textContent = list.length ? `${list.length}\u00a0verre${list.length > 1 ? "s" : ""}` : "";
+  document.getElementById("drinkList").innerHTML = [...groups.values()].map(g => {
+    const d = g[0];
+    const type = _allDrinkTypes().find(t => t.name === d.name);
+    return `<div class="dk-row">
+      <span>${d.emoji || "🥃"} ${escapeHtml(d.name)} <strong>×\u00a0${g.length}</strong> <small>${_drinkNum(d.cl)}\u00a0cl ${type?.of || ""} à ${_drinkNum(d.deg)}\u00a0%</small></span>
+      <button type="button" class="dk-btn" onclick="removeDrink(${_jsq(g[g.length - 1].id)})" aria-label="Retirer un verre">−</button>
+      <button type="button" class="dk-btn" onclick="_drinkAdd(${_jsq(d.name)}, ${Number(d.cl)}, ${Number(d.deg)}, ${_jsq(d.emoji || "🥃")})" aria-label="Ajouter un verre">＋</button>
+    </div>`;
+  }).join("") + (list.length || week ? `
+    <div class="dk-total">${list.length ? `<strong>${_drinkNum(grams)}\u00a0g d'alcool pur</strong> = ${_drinkNum(grams / 10)}\u00a0verres standard<br>` : ""}Sur 7 jours\u00a0: ${_drinkNum(week / 10)}\u00a0verres standard, en ${weekDays}\u00a0jour${weekDays > 1 ? "s" : ""}</div>
+    <div class="dk-note">Repère Santé publique France\u00a0: pas plus de 2 par jour et 10 par semaine, avec des jours sans.</div>` : "");
+}
+
 function renderPill() {
   _syncFeatureSections();
   _checkPillReminder();

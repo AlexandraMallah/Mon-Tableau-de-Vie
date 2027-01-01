@@ -310,6 +310,12 @@ Style pastel féminin, doux. Arrondis généreux (12-16px). Pas de couleurs cria
   - `sportKcal` : MET × poids × heures (via `_calcSportKcal`)
 - S'affiche seulement si hauteur ET poids sont connus ; `null` sinon
 
+### 🍷 Mes verres (01/01/2027, demande d'Alexandra : noter ce qu'elle boit et la dose d'alcool)
+- Section `#drinksSection` dans la carte « Mes habitudes » d'Aujourd'hui (`renderDrinks`, jour affiché). Un toucher sur une boisson = un verre ; `day.drinks = [{id, name, emoji, cl, deg}]` (chaque verre garde sa taille et son degré). Boissons de base `_DRINKS`, boissons perso `state.customDrinks` (« ＋ Autre »).
+- Grammes d'alcool pur = cl × degré × 0,08 ; **1 verre standard = 10 g**. Affiche le jour et les 7 derniers jours, avec le repère Santé publique France (2/jour, 10/semaine).
+- Noter un verre **décoche « Sans alcool »** ce jour-là (habitude oui/non dont le nom contient « sans alcool »).
+- Visuel des séries « Sans alcool » : en cours de choix (elle aime les collines sans être convaincue ; médailles seules, courbe en dents de scie et jardin écartés ou pas retenus).
+
 ### Santé : « 🔗 Liens entre mes données » — des phrases, rien d'autre (29/12/2026)
 - Alexandra « ne comprenait rien » aux barres, menus et courbe → carte `#healthCorrCard` (`renderCorrelations`) : des **sujets à cocher, plusieurs à la fois** (`state.corrSubjects`, défaut `["sleep"]`, `_corrToggleSubject`), la période 30/60/90/Tout, et pour chaque sujet **3 phrases au maximum** (« Quand tu te couches après minuit, tu dors 1 h 22 de moins. »). Ne pas remettre de menus, barres, courbe ni étiquettes.
 - Seules les tendances « nettes » puis « petites » (`_corrLevel`) sont dites, sinon « Rien de net pour l'instant » ; moins de 15 jours d'un côté → « à confirmer (n jours) » ; moins de 10 jours notés → message.
