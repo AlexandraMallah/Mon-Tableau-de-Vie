@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1415</title>
+<title>Mon Tableau de Vie 🌿 · v1416</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6890,7 +6890,10 @@ function migrate(s) {
        notes: "20 min\n1. Cuire le riz.\n2. Revenir l'oignon dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." },
      { id: "rec-prog-pates-thon", name: "Pâtes complètes thon-tomate", emoji: "🍝", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["60", "Pâtes complètes", 210], ["110", "Thon au naturel", 108], ["200", "Tomate concassée", 50], ["10", "Emmental", 37], ["8", "Huile d'olive", 68]],
-       notes: "15 min\n1. Cuire les pâtes.\n2. Mijoter les tomates 10 min avec l'huile, ail et origan.\n3. Ajouter le thon égoutté, puis les pâtes et l'emmental." }
+       notes: "15 min\n1. Cuire les pâtes.\n2. Mijoter les tomates 10 min avec l'huile, ail et origan.\n3. Ajouter le thon égoutté, puis les pâtes et l'emmental." },
+     { id: "rec-prog-tacos-crevettes", name: "Tacos de crevettes à l'avocat", emoji: "🌮", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["62", "Wrap de blé", 202, "1"], ["130", "Crevette décortiquée", 109], ["60", "Avocat", 96], ["60", "Tomate", 10], ["30", "Salade verte", 4], ["40", "Skyr nature", 22]],
+       notes: "12 min\n1. Saisir les crevettes 2 min avec paprika, cumin et citron vert.\n2. Écraser l'avocat avec citron et sel.\n3. Garnir le wrap : avocat, salade, tomates, crevettes, skyr." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
