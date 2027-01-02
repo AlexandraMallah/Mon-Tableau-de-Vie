@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1401</title>
+<title>Mon Tableau de Vie 🌿 · v1402</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6802,6 +6802,31 @@ function migrate(s) {
       if (g) i.kcal = Math.round(food.kcal * g / per);
     }));
     s.domestique.foodsNamed2027 = true;
+  }
+  // Programme alimentaire de janvier 2027 : recettes ajoutées UNE PAR UNE, seulement après accord d'Alexandra.
+  // programAdded retient ce qui a déjà été ajouté : une recette qu'elle supprime ne revient pas.
+  if (s.domestique.foodsNamed2027) {
+    const done = s.domestique.programAdded = s.domestique.programAdded || {};
+    const foods = s.domestique.foodKcal = s.domestique.foodKcal || [];
+    // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
+    [["fk-prog-skyr", "Skyr nature", 63, 10], ["fk-prog-fruits-rouges", "Fruits rouges", 40, 1]].forEach(([id, name, kcal, protein]) => {
+      if (done[id]) return;
+      if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
+      done[id] = true;
+    });
+    // Recettes : ingrédients en [grammes, nom, kcal]
+    [{ id: "rec-prog-skyr", name: "Bol de skyr et fruits rouges", emoji: "🥣", servings: 1,
+       ingredients: [["200", "Skyr nature", 126], ["100", "Fruits rouges", 40], ["10", "Miel", 32]],
+       notes: "Petit déjeuner · 3 min\n1. Décongeler les fruits rouges 1 min au micro-ondes.\n2. Verser le skyr dans un bol, ajouter les fruits et le miel." }
+    ].forEach(rec => {
+      if (done[rec.id]) return;
+      const recipes = s.domestique.recipes = s.domestique.recipes || [];
+      const cats = s.domestique.recipeCategories = s.domestique.recipeCategories || [];
+      if (!cats.includes("Programme janvier")) cats.push("Programme janvier");
+      if (!recipes.some(r => r.id === rec.id)) recipes.unshift({ ...rec, category: "Programme janvier", createdAt: "2027-01-02T00:00:00.000Z",
+        ingredients: rec.ingredients.map(([quantity, name, kcal], i) => ({ id: rec.id + "-" + i, quantity, unit: "", name, kcal })) });
+      done[rec.id] = true;
+    });
   }
   return s;
 }
