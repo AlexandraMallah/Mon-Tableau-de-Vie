@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1417</title>
+<title>Mon Tableau de Vie 🌿 · v1418</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6829,8 +6829,7 @@ function migrate(s) {
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
      ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27],
      ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7],
-     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2],
-     ["fk-prog-sauce-soja", "Sauce soja", 60, 8]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2], ["fk-prog-jambon-blanc", "Jambon blanc", 116, 22]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6896,8 +6895,11 @@ function migrate(s) {
        ingredients: [["62", "Wrap de blé", 202, "1"], ["130", "Crevette décortiquée", 109], ["60", "Avocat", 96], ["60", "Tomate", 10], ["30", "Salade verte", 4], ["40", "Skyr nature", 22]],
        notes: "12 min\n1. Saisir les crevettes 2 min avec paprika, cumin et citron vert.\n2. Écraser l'avocat avec citron et sel.\n3. Garnir le wrap : avocat, salade, tomates, crevettes, skyr." },
      { id: "rec-prog-bowl-boeuf", name: "Bowl de bœuf, riz et crudités", emoji: "🥢", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
-       ingredients: [["125", "Steak Bio 5%", 163, "1"], ["55", "Riz (cru)", 193], ["100", "Concombre", 12], ["60", "Carottes", 21], ["15", "Sauce soja", 9], ["7", "Huile d'olive", 60]],
-       notes: "15 min\n1. Cuire le riz.\n2. Émietter le steak dans une poêle avec l'huile et le cuire à cœur, 6-7 min.\n3. Ajouter soja, ail et gingembre. Servir sur le riz avec les crudités." }
+       ingredients: [["125", "Steak Bio 5%", 163, "1"], ["55", "Riz (cru)", 193], ["100", "Concombre", 12], ["60", "Carottes", 21], ["15", "MAGGI® Sauce Saveur Miel Sésame Gingembre", 22], ["7", "Huile d'olive", 60]],
+       notes: "15 min\n1. Cuire le riz.\n2. Émietter le steak dans une poêle avec l'huile et le cuire à cœur, 6-7 min.\n3. Ajouter la sauce, ail et gingembre. Servir sur le riz avec les crudités." },
+     { id: "rec-prog-tartine-jambon", name: "Tartine ricotta-jambon", emoji: "🥪", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["70", "Pain de mie pur mie complet", 168], ["60", "Ricotta", 75], ["60", "Jambon blanc", 70]],
+       notes: "5 min\n1. Griller le pain, tartiner de ricotta poivrée.\n2. Ajouter 2 tranches de jambon." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -6934,6 +6936,18 @@ function migrate(s) {
         r.notes = String(r.notes || "").replace("Revenir oignon et courgette 8 min dans", "Revenir l'oignon dans");
       }
       done["crevettes-sans-legumes"] = true;
+    }
+    // Bowl de bœuf déjà en place : sa sauce Maggi à la place de la sauce soja, qu'elle n'a pas
+    if (!done["bowl-maggi"]) {
+      const r = (s.domestique.recipes || []).find(x => x.id === "rec-prog-bowl-boeuf");
+      const i = r && (r.ingredients || []).find(x => x.name === "Sauce soja");
+      if (i) {
+        Object.assign(i, { name: "MAGGI® Sauce Saveur Miel Sésame Gingembre", kcal: 22 });
+        r.notes = String(r.notes || "").replace("Ajouter soja, ail", "Ajouter la sauce, ail");
+      }
+      const k = foods.findIndex(f => f.id === "fk-prog-sauce-soja" && f.kcal === 60);
+      if (k >= 0) foods.splice(k, 1);
+      done["bowl-maggi"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
