@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1409</title>
+<title>Mon Tableau de Vie 🌿 · v1410</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6876,7 +6876,10 @@ function migrate(s) {
        notes: "Déjeuner · 20 min\n1. Cuire le riz 11 min, les brocolis 8 min à la vapeur.\n2. Dorer le poulet en lamelles 7-8 min dans l'huile.\n3. Hors du feu, ajouter le jus d'un demi-citron, l'ail, sel, poivre." },
      { id: "rec-prog-omelette-feta", name: "Omelette champignons-feta", emoji: "🍳", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["110", "Oeuf", 161, "2"], ["150", "Champignon", 28], ["30", "Feta", 86], ["8", "Huile d'olive", 68]],
-       notes: "Dîner · 15 min\n1. Poêler les champignons émincés 6 min dans l'huile.\n2. Verser les 2 œufs battus, émietter la feta, cuire 3-4 min." }
+       notes: "Dîner · 15 min\n1. Poêler les champignons émincés 6 min dans l'huile.\n2. Verser les 2 œufs battus, émietter la feta, cuire 3-4 min." },
+     { id: "rec-prog-saumon-poireaux", name: "Saumon, poireaux fondants et pommes de terre", emoji: "🐟", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["120", "Filet de saumon", 250], ["200", "Poireaux", 62], ["150", "Pommes de terre", 120], ["5", "Huile d'olive", 43]],
+       notes: "25 min\n1. Cuire les pommes de terre 15-20 min à l'eau.\n2. Faire fondre les poireaux émincés 15 min à couvert avec l'huile et un peu d'eau.\n3. Cuire le saumon 4 min côté peau, 2-3 min de l'autre." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
