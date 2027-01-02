@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1398</title>
+<title>Mon Tableau de Vie 🌿 · v1399</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3986,9 +3986,17 @@
             <button onclick="document.getElementById('recipeCatAddPanel').style.display='none'" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:white;cursor:pointer;font-size:12px;color:var(--ink-soft);">✕</button>
           </div>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
           <input type="text" id="recipeSearch" placeholder="🔍 Chercher une recette…" oninput="renderRecipes()"
-            style="flex:1;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;" />
+            style="flex:1 1 160px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;" />
+          <select id="recipeSortSelect" aria-label="Trier les recettes" onchange="setRecipeSort(this.value)"
+            style="min-width:0;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;background:var(--card);color:var(--ink);">
+            <option value="">Plus récentes</option>
+            <option value="az">A → Z</option>
+            <option value="kcalAsc">Moins caloriques</option>
+            <option value="kcalDesc">Plus caloriques</option>
+            <option value="prot">Plus de protéines</option>
+          </select>
         </div>
         <div id="recipeKcalChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center;"></div>
         <div id="recipeList"></div>
@@ -4018,6 +4026,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px;">
             <input type="number" id="fkKcal" placeholder="Kcal totaux" min="0" step="1" style="padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);" />
             <input type="text" id="fkPortion" placeholder="Portion en g/ml (ex: 100g)" style="padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);" />
+            <input type="text" inputmode="decimal" id="fkProtein" placeholder="Protéines en g (facultatif)" aria-label="Protéines en grammes pour cette portion" style="padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);" />
           </div>
           <div style="margin-bottom:8px;">
             <input type="text" id="fkUnitLabel" placeholder="Équivalent en unité (ex: 1 oeuf, 1 avocat, 1 c.à.s)" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);" />
@@ -4888,7 +4897,7 @@
       <option value="">— Toutes —</option>
     </select>
     <label style="margin-top:8px;">Ingrédients</label>
-    <div id="recipeIngredientsList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+    <div id="recipeIngredientsList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;" oninput="updateRecipeTotals()"></div>
     <button onclick="addRecipeIngredient()"
       style="width:100%;padding:8px;border:1.5px dashed var(--line);background:transparent;border-radius:10px;font-family:inherit;font-size:13px;cursor:pointer;color:var(--ink-soft);">+ Ajouter un ingrédient</button>
     <div id="recipeTotals" style="margin-top:10px;font-size:13px;color:var(--ink);background:var(--butter-soft);border-radius:10px;padding:8px 12px;text-align:center;"></div>
@@ -23920,6 +23929,87 @@ function _clZoneDrop(e, ctx, li, parentPathJSON, insertAt) {
 }
 
 /* ========= CUISINE — RECETTES ========= */
+// ── Protéines : ESTIMÉES d'après les ingrédients (g pour 100 g, poids d'une pièce). ──
+// La valeur « Protéines » d'un aliment de « Kcal aliments » (nom identique) passe avant ce tableau.
+// L'ordre compte : la première ligne reconnue gagne.
+const _PROT_TABLE = [
+  [/^bouillon|^vin\b|^vinaigre|^eau\b|^sel\b|^poivre\b/, 0], [/^huile/, 0], [/^beurre/, 0.7, 10], [/^sauce soja/, 6], [/^sauce|^mayonnaise/, 2],
+  [/blancs? d ?oeuf/, 11, 33], [/jaunes? d ?oeuf/, 16, 18], [/\boeufs?\b/, 12.7, 60],
+  [/saumon fume/, 21, 30], [/saumon/, 20, 125], [/\bthon\b/, 25, 120], [/crevette/, 20, 10], [/cabillaud|colin|poisson|merlu|truite/, 19, 120],
+  [/blanc de dinde|jambon/, 20, 40], [/poulet|dinde|volaille/, 23, 125], [/steak|boeuf|viande|veau|agneau|canard/, 20, 120], [/bacon|lardon/, 16, 12], [/\bporc\b/, 20, 100], [/saucisse|chorizo|saucisson|emboutido/, 20, 50],
+  [/tofu/, 12], [/seitan/, 25],
+  [/parmesan/, 33], [/emm?ental|gruyere|comte/, 27], [/halloumi/, 21], [/mozzarella/, 18, 125], [/\bfeta\b/, 15], [/chevre/, 18], [/mascarpone/, 5], [/fromage frais|philadelphia|cream cheese|carre frais/, 7, 25], [/fromage blanc|skyr|petit suisse/, 8, 100],
+  [/reblochon|raclette|cheddar|manchego|fromage/, 22, 20],
+  [/yaourt|yogourt|yaos/, 4, 125], [/lait de coco|creme de coco/, 2, 400], [/^creme/, 2.3], [/chocolat|pepites|cacao/, 6], [/^lait|babeurre/, 3.3],
+  [/lentille.*(cuit|egoutt)/, 9], [/lentille/, 24], [/pois ?chiches?.*(cuit|egoutt|croustill)/, 8], [/pois ?chiche/, 19], [/haricots? vert/, 2], [/haricot/, 7], [/petits? pois/, 5],
+  [/pate a (pizza|tarte)|pate (brisee|feuilletee|sablee)|a pizza/, 7, 260], [/\bpates\b|spaghetti|tagliatelle|penne|lasagne|nouille/, 12], [/quinoa/, 14], [/semoule|boulgour/, 12], [/\briz\b/, 7],
+  [/maizena/, 0.3], [/chapelure/, 12], [/farine/, 10], [/baguette/, 9, 250], [/pain burger/, 9, 80], [/tortilla|crepe|wrap/, 8, 45], [/\bpain\b|toast|bruschetta/, 9, 33],
+  [/amande/, 21], [/cajou|\bnoix\b|noisette|pistache|cacahuete|graine/, 18],
+  [/sucre|miel|confiture|vanille|levure|bicarbonate|cannelle|muscade|paprika|piment|epice|sirop/, 0],
+  [/pommes? de terre|patate/, 2, 120], [/avocat/, 2, 150], [/champignon/, 3, 20], [/epinard|brocoli/, 3], [/moutarde/, 6], [/olive/, 1, 4], [/tomates? sechee/, 5],
+  [/tomate/, 1, 100], [/oignon|echal+ot/, 1.2, 80], [/carotte/, 0.8, 80], [/courgette/, 1.2, 200], [/poireau/, 1.5, 150], [/poivron/, 1, 150], [/concombre/, 0.7, 300], [/mangue/, 0.8, 300],
+  [/salade|laitue|roquette|mache|radis|aubergine|\bchou|courge|potiron|potimarron/, 1.5], [/persil|basilic|coriandre|menthe|thym|romarin|ciboulette|aneth|\bail\b/, 3, 5], [/fraise|framboise|myrtille|pomme|banane|poire|citron|orange|fruit/, 0.8, 100]
+];
+function _qtyNum(s) {
+  const t = String(s || "").replace(/½/g, " 1/2").replace(/¼/g, " 1/4").replace(/¾/g, " 3/4").replace(",", ".").trim();
+  const frac = t.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)/);
+  if (frac) return (Number(frac[1]) || 0) + frac[2] / frac[3];
+  return parseFloat(t) || 0;
+}
+// Poids en grammes d'un ingrédient (case « g » + case « unité », formats saisis ou importés) ; 0 = inconnu
+function _ingGrams(ing, piece) {
+  const q = String(ing.quantity || "").toLowerCase(), u = _normName(ing.unit), n = _qtyNum(q);
+  if (n) {
+    if (/\dkg|\d kg/.test(q) || u === "kg") return n * 1000;
+    if (/\d ?cl\b/.test(q) || u === "cl") return n * 10;
+    if (/\d ?(g|gr|ml)\b/.test(q) || /^(g|gr|grammes?|ml)$/.test(u)) return n;
+    if (/\d ?l\b/.test(q) || u === "l") return n * 1000;
+    if (/soupe|\bcas\b/.test(u)) return n * 15;
+    if (/cafe|\bcac\b/.test(u)) return n * 5;
+    if (/tasse/.test(u)) return n * 150;
+    if (/gousse|pincee|branche/.test(u)) return n * 5;
+    if (/filet/.test(u)) return n * 10;
+    if (/tranche|boite|sachet/.test(u)) return n * (piece || 30);
+    // « 2 » sans unité = 2 pièces ; « 200 » = 200 g
+    return n < 10 && piece && !u ? n * piece : n;
+  }
+  const c = _qtyNum(u);
+  if (!c) return 0;
+  if (/soupe|\bcas\b/.test(u)) return c * 15;
+  if (/cafe|\bcac\b/.test(u)) return c * 5;
+  return c * (piece || 0);
+}
+// Protéines d'un ingrédient en grammes ; null = on ne sait pas
+function _ingProtein(ing) {
+  const name = _normName(String(ing.name || "").replace(/œ/gi, "oe")).replace(/['’]/g, " ");
+  if (!name) return null;
+  const row = _PROT_TABLE.find(r => r[0].test(name));
+  const food = (state.domestique?.foodKcal || []).find(f => f.protein != null && _normName(f.name) === _normName(ing.name));
+  if (food) {
+    const g = _ingGrams(ing, row?.[2]);
+    if (g) return food.protein * g / (_gramsOf(food.portion || "100g") || 100);
+  }
+  if (!row) return null;
+  if (!row[1]) return 0;
+  const g = _ingGrams(ing, row[2]);
+  return g ? row[1] * g / 100 : null;
+}
+// per = g par portion (null si rien de reconnu) ; partial = un ingrédient qui compte n'a pas pu être estimé
+function recipeProtein(r) {
+  let total = 0, known = 0, partial = false;
+  (r.ingredients || []).forEach(i => {
+    if (!i.name) return;
+    const p = _ingProtein(i);
+    // « au moins » seulement si ce qui manque compte : ingrédient calorique, ou riche en protéines sans quantité
+    if (p == null) { const n = _normName(i.name).replace(/['’]/g, " "); if (Number(i.kcal) >= 40 || _PROT_TABLE.find(r => r[0].test(n))?.[1] >= 8) partial = true; }
+    else { total += p; known++; }
+  });
+  return { per: known ? Math.round(total / (r.servings || 1)) : null, partial };
+}
+function _protLabel(p) { return p.per == null ? "" : `💪 ${p.partial ? "au moins" : "≈"}\u00a0${p.per}\u00a0g de protéines`; }
+let _recipeProtMin = null, _recipeSort = "";
+function setRecipeProtMin(n) { _recipeProtMin = n; renderRecipes(); }
+function setRecipeSort(v) { _recipeSort = v; _renderRecipeList(); }
 let _recipeCategoryFilter = "";
 let _recipeKcalMin = null; // null = pas de borne min
 let _recipeKcalMax = null; // null = pas de borne max
@@ -23939,7 +24029,12 @@ function renderRecipeKcalChips() {
     + `<input type="number" id="recipeKcalMinInput" min="0" placeholder="min" value="${_recipeKcalMin??''}" oninput="applyRecipeKcalCustom()" style="${inpStyle}" />`
     + `<span style="${lbl}">à</span>`
     + `<input type="number" id="recipeKcalMaxInput" min="0" placeholder="max" value="${_recipeKcalMax??''}" oninput="applyRecipeKcalCustom()" style="${inpStyle}" />`
-    + `<span style="${lbl}">kcal</span>`;
+    + `<span style="${lbl}">kcal</span>`
+    + `<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span style="${lbl}margin-right:2px;">Protéines / portion :</span>`
+    + [["Toutes", null], ["≥ 10 g", 10], ["≥ 20 g", 20], ["≥ 30 g", 30]].map(([l, n]) => {
+      const active = _recipeProtMin === n;
+      return `<button onclick="setRecipeProtMin(${n})" style="font-size:12px;padding:5px 12px;border-radius:20px;border:1.5px solid ${active?'var(--lavender)':'var(--line)'};background:${active?'var(--lavender-soft)':'white'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${active?'700':'500'};">${l}</button>`;
+    }).join("") + `</div>`;
 }
 function setRecipeKcalRange(mn, mx) { _recipeKcalMin = mn; _recipeKcalMax = mx; renderRecipes(); }
 function applyRecipeKcalCustom() {
@@ -24052,6 +24147,12 @@ function _renderRecipeList() {
       return true;
     });
   }
+  if (_recipeProtMin != null) filtered = filtered.filter(r => (recipeProtein(r).per ?? -1) >= _recipeProtMin);
+  if (_recipeSort) {
+    // Les recettes sans valeur connue vont à la fin
+    const val = { kcalAsc: r => recipeKcal(r).per || 1e9, kcalDesc: r => -recipeKcal(r).per, prot: r => -(recipeProtein(r).per ?? -1) }[_recipeSort];
+    filtered = [...filtered].sort(val ? (a, b) => val(a) - val(b) : (a, b) => a.name.localeCompare(b.name, "fr"));
+  }
   if (!filtered.length) {
     el.innerHTML = `<p style="color:var(--ink-soft);font-size:14px;text-align:center;padding:20px;">${recipes.length ? "Aucun résultat." : "Aucune recette — clique sur + Recette !"}</p>`;
     return;
@@ -24061,7 +24162,7 @@ function _renderRecipeList() {
       <div style="flex:1;min-width:0;">
         <div style="font-weight:600;font-size:14px;">${recipeEmoji(r)} ${escapeHtml(r.name)}</div>
         <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">
-          👥 ${r.servings} portion${r.servings>1?"s":""} · ${(r.ingredients||[]).length} ingrédient${(r.ingredients||[]).length>1?"s":""}${recipeKcal(r).total>0?` · 🔥 ${recipeKcal(r).per} kcal/portion`:""}
+          👥 ${r.servings} portion${r.servings>1?"s":""} · ${(r.ingredients||[]).length} ingrédient${(r.ingredients||[]).length>1?"s":""}${recipeKcal(r).total>0?` · 🔥 ${recipeKcal(r).per} kcal/portion`:""}${recipeProtein(r).per != null ? ` · ${_protLabel(recipeProtein(r))}` : ""}
         </div>
         ${r.ingredients&&r.ingredients.length ? `<div style="font-size:12px;color:var(--ink-softer);margin-top:3px;">${r.ingredients.slice(0,4).map(i=>escapeHtml(i.quantity+" "+i.unit+" "+i.name)).join(", ")}${r.ingredients.length>4?"…":""}</div>` : ""}
       </div>
@@ -24293,9 +24394,13 @@ function updateRecipeTotals() {
   let total = 0;
   document.querySelectorAll("#recipeIngredientsList .rec-ing-kcal").forEach(inp => { total += parseInt(inp.value) || 0; });
   const servings = parseInt(document.getElementById("recipeModalServings").value) || 1;
-  if (total <= 0) { el.textContent = ""; return; }
+  const prot = recipeProtein({ servings, ingredients: [...document.querySelectorAll("#recipeIngredientsList > div")].map(row => ({
+    quantity: row.querySelector(".rec-ing-qty").value, unit: row.querySelector(".rec-ing-unit").value,
+    name: row.querySelector(".rec-ing-name").value, kcal: parseInt(row.querySelector(".rec-ing-kcal").value) || 0 })) });
+  const protHtml = prot.per == null || (total <= 0 && !prot.per) ? "" : `<div>${_protLabel(prot)} / portion (estimation)</div>`;
+  if (total <= 0) { el.innerHTML = protHtml; return; }
   const per = Math.round(total / servings);
-  el.innerHTML = `🔥 <strong>${total} kcal</strong> au total · <strong>${per} kcal / portion</strong> (${servings} portion${servings>1?"s":""})`;
+  el.innerHTML = `🔥 <strong>${total} kcal</strong> au total · <strong>${per} kcal / portion</strong> (${servings} portion${servings>1?"s":""})` + protHtml;
 }
 
 function saveRecipe() {
@@ -24926,6 +25031,7 @@ function openFoodKcalForm(id) {
   document.getElementById('fkBrand').value = f?.brand || '';
   document.getElementById('fkKcal').value = f?.kcal || '';
   document.getElementById('fkPortion').value = f?.portion || '';
+  document.getElementById('fkProtein').value = f?.protein ?? '';
   document.getElementById('fkUnitLabel').value = f?.unitLabel || '';
   document.getElementById('fkIngredients').innerHTML = '';
   (f?.ingredients || []).forEach(i => addFkIngredientRow(i.name, i.qty, i.kcal));
@@ -24979,7 +25085,8 @@ async function fkSearchOff() {
       const n = p.nutriments || {};
       let kcal = Number(n['energy-kcal_100g']);
       if (!(kcal > 0) && Number(n['energy_100g']) > 0) kcal = Number(n['energy_100g']) / 4.184; // seulement en kJ
-      return { name: (p.product_name || '').trim(), brand: String(p.brands || '').split(',')[0].trim(), kcal: Math.round(kcal) };
+      const prot = parseFloat(n['proteins_100g']);
+      return { name: (p.product_name || '').trim(), brand: String(p.brands || '').split(',')[0].trim(), kcal: Math.round(kcal), protein: prot >= 0 ? Math.round(prot * 10) / 10 : null };
     }).filter(f => f.name && f.kcal > 0 && !seen.has((f.name + '|' + f.brand).toLowerCase()) && seen.add((f.name + '|' + f.brand).toLowerCase())).slice(0, 6);
     if (!_fkFound.length) { _fkStatus('Rien trouvé dans Open Food Facts. Tu peux essayer « ✨ Estimer avec l\u2019IA ».'); return; }
     _fkStatus('Touche le bon produit : il pré-remplit le formulaire (kcal pour 100 g), tu vérifies puis tu enregistres.');
@@ -24994,6 +25101,7 @@ function _fkFill(f, source) {
   if (f.brand) document.getElementById('fkBrand').value = f.brand;
   document.getElementById('fkKcal').value = f.kcal;
   document.getElementById('fkPortion').value = '100g';
+  document.getElementById('fkProtein').value = f.protein ?? '';
   document.getElementById('fkUnitLabel').value = '';
   document.getElementById('fkLookupResults').innerHTML = '';
   _fkStatus('✅ Pré-rempli' + source + ' : ' + f.kcal + ' kcal pour 100 g. Vérifie, ajuste la portion si besoin, puis Enregistre.', 'var(--green)');
@@ -25038,11 +25146,12 @@ async function fkEstimateAI() {
   try {
     const out = await _aiOneShot(provider, key,
       'Tu es nutritionniste. Donne la valeur énergétique MOYENNE, en kcal pour 100 g (ou 100 ml pour un liquide), de l\u2019aliment demandé tel qu\u2019il est vendu en France. ' +
-      'Réponds UNIQUEMENT par un objet JSON : {"nom": "nom court de l\u2019aliment", "kcal_100g": nombre}. Rien d\u2019autre.',
+      'Réponds UNIQUEMENT par un objet JSON : {"nom": "nom court de l\u2019aliment", "kcal_100g": nombre, "proteines_100g": nombre}. Rien d\u2019autre.',
       'Aliment : ' + name + (brand ? ' (marque : ' + brand + ')' : ''));
     const kcal = Math.round(Number(out.kcal_100g));
     if (!(kcal > 0 && kcal < 1000)) throw new Error('L\u2019IA n\u2019a pas donné de valeur crédible — réessaie ou saisis les kcal à la main.');
-    _fkFill({ name: String(out.nom || name).trim() || name, brand, kcal }, ' par l\u2019IA (estimation, pas l\u2019étiquette)');
+    const prot = parseFloat(out.proteines_100g);
+    _fkFill({ name: String(out.nom || name).trim() || name, brand, kcal, protein: prot >= 0 && prot < 100 ? prot : null }, ' par l\u2019IA (estimation, pas l\u2019étiquette)');
   } catch (e) { _fkStatus('⚠️ ' + (e.message || 'Erreur pendant l\u2019appel à l\u2019IA.'), 'var(--red)'); }
   finally { btn.disabled = false; }
 }
@@ -25053,6 +25162,8 @@ function saveFoodKcal() {
   const kcal = parseFloat(document.getElementById('fkKcal').value) || 0;
   const portion = document.getElementById('fkPortion').value.trim();
   const unitLabel = document.getElementById('fkUnitLabel').value.trim();
+  const prot = parseFloat(document.getElementById('fkProtein').value.replace(',', '.'));
+  const protein = prot >= 0 ? prot : null;
   const rows = document.getElementById('fkIngredients').querySelectorAll('div');
   const ingredients = [];
   rows.forEach(r => {
@@ -25064,9 +25175,9 @@ function saveFoodKcal() {
   if (!state.domestique.foodKcal) state.domestique.foodKcal = [];
   if (_fkEditId) {
     const i = state.domestique.foodKcal.findIndex(x => x.id === _fkEditId);
-    if (i >= 0) state.domestique.foodKcal[i] = { ...state.domestique.foodKcal[i], name, brand, kcal: totalKcal, portion, unitLabel, ingredients };
+    if (i >= 0) state.domestique.foodKcal[i] = { ...state.domestique.foodKcal[i], name, brand, kcal: totalKcal, portion, unitLabel, ingredients, protein };
   } else {
-    state.domestique.foodKcal.unshift({ id: 'fk-' + Date.now(), name, brand, kcal: totalKcal, portion, unitLabel, ingredients, createdAt: new Date().toISOString() });
+    state.domestique.foodKcal.unshift({ id: 'fk-' + Date.now(), name, brand, kcal: totalKcal, portion, unitLabel, ingredients, protein, createdAt: new Date().toISOString() });
   }
   saveState(); closeFoodKcalForm(); renderFoodKcal();
 }
