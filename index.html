@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1422</title>
+<title>Mon Tableau de Vie 🌿 · v1423</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1292,7 +1292,7 @@
   .meal-week-label { font-size:15px; font-weight:600; color:var(--ink); min-width:160px; text-align:center; }
 
   .meal-day-row {
-    display:grid; grid-template-columns:72px 1fr 1fr;
+    display:grid; grid-template-columns:72px repeat(3, minmax(0, 1fr));
     gap:8px; align-items:start; padding:8px 0;
     border-bottom:1px solid var(--line);
   }
@@ -1309,11 +1309,20 @@
   }
   .meal-slot:hover { background:var(--bg-2); border-color:var(--line); }
   .meal-slot-label { display:block; font-size:9px; color:var(--ink-softer); font-weight:700; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:3px; }
-  .meal-slot-value { font-size:13px; color:var(--ink); line-height:1.3; }
+  .meal-slot-value { font-size:13px; color:var(--ink); line-height:1.3; overflow-wrap:anywhere; }
   .meal-slot-value.empty { color:var(--ink-softer); }
   .meal-slot input {
     width:100%; border:none; background:transparent;
     font-family:inherit; font-size:13px; color:var(--ink); outline:none;
+  }
+
+  /* Téléphone : le jour sur sa propre ligne, les trois repas dessous */
+  @media (max-width: 640px) {
+    .meal-day-row { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+    .meal-day-label { grid-column:1 / -1; padding-top:0; }
+    .meal-day-num { display:inline; margin-left:6px; }
+    .meal-slot { padding:7px 7px; }
+    .meal-slot-value { font-size:12px; }
   }
 
   .meal-event-card {
@@ -3943,6 +3952,7 @@
             <select id="newMealEventSlot" style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);background:white;">
               <option value="soir">🌙 Soir</option>
               <option value="midi">☀️ Midi</option>
+              <option value="matin">🥐 Matin</option>
             </select>
             <input id="newMealEventRecipe" list="mealEventRecipeList" oninput="onMealEventRecipePick()" placeholder="🔍 Recette (tape ou choisis)…" style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;color:var(--ink);background:white;" />
             <datalist id="mealEventRecipeList"></datalist>
@@ -21162,7 +21172,7 @@ function computeMetric(m, override) {
       const d = new Date(now); d.setDate(d.getDate() + i);
       const key = todayKey(d);
       const plan = state.domestique?.mealPlan?.[key] || {};
-      if (plan.midi || plan.soir) filled++;
+      if (plan.matin || plan.midi || plan.soir) filled++;
     }
     const target = m.target || 3;
     const score = Math.min(1, filled / target);
@@ -21264,7 +21274,7 @@ function computeMetricDetails(m) {
   } else if (m.type === "meal-plan-active") {
     const now = new Date(); now.setHours(0,0,0,0);
     for (let i = 0; i < 7; i++) { const d = new Date(now); d.setDate(d.getDate() + i); const plan = state.domestique?.mealPlan?.[todayKey(d)] || {};
-      if (plan.midi || plan.soir) lines.push(`${_fmtDayFr(d)} — ${[plan.midi, plan.soir].filter(Boolean).join(" / ")}`); }
+      if (plan.matin || plan.midi || plan.soir) lines.push(`${_fmtDayFr(d)} — ${[plan.matin, plan.midi, plan.soir].filter(Boolean).join(" / ")}`); }
   }
   return lines;
 }
@@ -25651,16 +25661,16 @@ function renderFoodKcal() {
 /* ── Choisir une recette pour un repas du planning (fenêtre centrée) ── */
 let _mrpBdDown = false;
 let _mealPickDate = "", _mealPickSlot = "";
-let _mealCatFilter = "", _mealKcalMin = null, _mealKcalMax = null;
+let _mealCatFilter = "", _mealKcalMin = null, _mealKcalMax = null, _mealProtMin = null;
 
 function pickRecipeForMeal(dateKey, slot) {
   const recipes = state.domestique.recipes || [];
   if (!recipes.length) { showToast("🍳 Aucune recette — crée-en une dans l'onglet Cuisine."); return; }
   _mealPickDate = dateKey; _mealPickSlot = slot;
-  _mealCatFilter = ""; _mealKcalMin = null; _mealKcalMax = null;
+  _mealCatFilter = ""; _mealKcalMin = null; _mealKcalMax = null; _mealProtMin = null;
   const s = document.getElementById("mealRecipeSearch"); if (s) s.value = "";
   const t = document.getElementById("mealRecipePickTitle");
-  if (t) t.textContent = `📖 Recette — ${slot === "midi" ? "Midi" : "Soir"}`;
+  if (t) t.textContent = `📖 Recette — ${_MEAL_SLOTS[slot].label}`;
   renderMealRecipeFilters();
   renderMealRecipeList();
   document.getElementById("mealRecipePickModal").classList.add("open");
@@ -25692,7 +25702,13 @@ function renderMealRecipeFilters() {
     kEl.innerHTML = `<span style="${lbl}">kcal/port. :</span>${chips}<span style="${lbl}">de</span>`
       + `<input type="number" id="mealKcalMinInput" min="0" placeholder="min" value="${_mealKcalMin??''}" oninput="applyMealKcalCustom()" style="${inpStyle}" />`
       + `<span style="${lbl}">à</span>`
-      + `<input type="number" id="mealKcalMaxInput" min="0" placeholder="max" value="${_mealKcalMax??''}" oninput="applyMealKcalCustom()" style="${inpStyle}" />`;
+      + `<input type="number" id="mealKcalMaxInput" min="0" placeholder="max" value="${_mealKcalMax??''}" oninput="applyMealKcalCustom()" style="${inpStyle}" />`
+      // Protéines rapportées aux calories, comme dans la page des recettes
+      + `<div style="flex-basis:100%;"></div><span style="${lbl}">Protéines pour 100\u00a0kcal :</span>`
+      + [["Toutes", null], ["≥ 5 g", 5], ["≥ 8 g", 8], ["≥ 10 g", 10]].map(([l, n]) => {
+        const active = _mealProtMin === n;
+        return `<button onclick="_mealProtMin=${n};renderMealRecipeFilters();renderMealRecipeList()" style="font-size:12px;padding:5px 10px;border-radius:20px;border:1.5px solid ${active?'var(--lavender)':'var(--line)'};background:${active?'var(--lavender-soft)':'white'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${active?'700':'500'};">${l}</button>`;
+      }).join("");
   }
 }
 function setMealKcalRange(mn, mx) { _mealKcalMin = mn; _mealKcalMax = mx; renderMealRecipeFilters(); renderMealRecipeList(); }
@@ -25720,6 +25736,8 @@ function renderMealRecipeList() {
       return true;
     });
   }
+  if (_mealProtMin != null) recipes = recipes.filter(r => (recipeDensity(r) ?? -1) >= _mealProtMin)
+    .sort((a, b) => recipeDensity(b) - recipeDensity(a));
   if (!recipes.length) { el.innerHTML = `<div style="padding:16px;text-align:center;color:var(--ink-softer);font-size:13px;">Aucune recette trouvée</div>`; return; }
   el.innerHTML = recipes.map(r => {
     const k = recipeKcal(r);
@@ -25727,6 +25745,7 @@ function renderMealRecipeList() {
       <div style="min-width:0;">
         <div style="font-size:14px;font-weight:600;color:var(--ink);">${recipeEmoji(r)} ${escapeHtml(r.name)}</div>
         <div style="font-size:11px;color:var(--ink-soft);">👥 ${r.servings} portion${r.servings>1?'s':''}${_recCats(r).length?` · ${escapeHtml(_recCats(r).join(", "))}`:''}</div>
+        ${recipeProtein(r).per != null ? `<div style="font-size:11px;color:var(--ink-soft);">${_protLabel(recipeProtein(r))}${recipeDensity(r) != null ? ` (${_densLabel(recipeDensity(r))})` : ""}</div>` : ""}
       </div>
       <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap;">${k.total>0?'🔥 '+k.per+' kcal':'—'}</span>
     </div>`;
@@ -25758,7 +25777,7 @@ function generateMealGroceries() {
     const d = new Date(weekStart); d.setDate(d.getDate() + i);
     const key = todayKey(d);
     const plan = state.domestique.mealPlan?.[key] || {};
-    ["midi","soir"].forEach(slot => {
+    Object.keys(_MEAL_SLOTS).forEach(slot => {
       const recId = plan[slot+"RecipeId"];
       if (!recId) return;
       const rec = recipes.find(r => r.id === recId);
@@ -25957,6 +25976,14 @@ function renderMealPlan() {
   renderMealEvents();
 }
 
+// Les trois repas du planning (clés « matin », « midi », « soir » de state.domestique.mealPlan[date])
+const _MEAL_SLOTS = {
+  matin: { icon: "🥐", label: "Matin", hint: "Petit-déj…" },
+  midi:  { icon: "☀️", label: "Midi",  hint: "Déjeuner…" },
+  soir:  { icon: "🌙", label: "Soir",  hint: "Dîner…" },
+};
+const _mealSlotOptions = sel => Object.entries(_MEAL_SLOTS).map(([k, m]) => `<option value="${k}"${k === sel ? " selected" : ""}>${m.icon} ${m.label}</option>`).join("");
+
 function renderMealWeekGrid() {
   const grid = document.getElementById("mealWeekGrid");
   if (!grid) return;
@@ -25975,16 +26002,12 @@ function renderMealWeekGrid() {
     html += sep + `
     <div class="meal-day-row${isToday ? " meal-today" : ""}">
       <div class="meal-day-label">${dayShort[i%7]}<span class="meal-day-num">${dayNum}</span></div>
-      <div class="meal-slot" style="position:relative;" onclick="editMealSlot('${key}','midi',this)">
-        <button onclick="event.stopPropagation();pickRecipeForMeal('${key}','midi')" title="Choisir une recette" style="position:absolute;top:4px;right:4px;background:none;border:none;cursor:pointer;font-size:12px;opacity:0.5;">📖</button>
-        <span class="meal-slot-label">Midi</span>
-        <span class="meal-slot-value${plan.midi ? "" : " empty"}">${plan.midi ? escapeHtml(plan.midi) : "—"}</span>
-      </div>
-      <div class="meal-slot" style="position:relative;" onclick="editMealSlot('${key}','soir',this)">
-        <button onclick="event.stopPropagation();pickRecipeForMeal('${key}','soir')" title="Choisir une recette" style="position:absolute;top:4px;right:4px;background:none;border:none;cursor:pointer;font-size:12px;opacity:0.5;">📖</button>
-        <span class="meal-slot-label">Soir</span>
-        <span class="meal-slot-value${plan.soir ? "" : " empty"}">${plan.soir ? escapeHtml(plan.soir) : "—"}</span>
-      </div>
+      ${Object.entries(_MEAL_SLOTS).map(([slot, m]) => `
+      <div class="meal-slot" style="position:relative;" onclick="editMealSlot('${key}','${slot}',this)">
+        <button onclick="event.stopPropagation();pickRecipeForMeal('${key}','${slot}')" title="Choisir une recette" style="position:absolute;top:4px;right:4px;background:none;border:none;cursor:pointer;font-size:12px;opacity:0.5;">📖</button>
+        <span class="meal-slot-label">${m.label}</span>
+        <span class="meal-slot-value${plan[slot] ? "" : " empty"}">${plan[slot] ? escapeHtml(plan[slot]) : "—"}</span>
+      </div>`).join("")}
     </div>`;
   }
   grid.innerHTML = html;
@@ -26000,7 +26023,7 @@ function editMealSlot(dateKey, slot, slotEl) {
   const currentRecipeId = state.domestique.mealPlan?.[dateKey]?.[slot+"RecipeId"] || "";
   const input = document.createElement("input");
   input.value = current;
-  input.placeholder = slot === "midi" ? "Déjeuner…" : "Dîner…";
+  input.placeholder = _MEAL_SLOTS[slot].hint;
   valueSpan.replaceWith(input);
   input.focus(); input.select();
   const save = () => {
@@ -26094,7 +26117,8 @@ function renderMealEvents() {
 
     // En-tête : mode édition ou affichage
     const editing = _editingMealEvent === ev.id;
-    const slotLabel = (ev.slot === "midi") ? "☀️ Midi" : "🌙 Soir";
+    const slotMeta = _MEAL_SLOTS[ev.slot] || _MEAL_SLOTS.soir;
+    const slotLabel = `${slotMeta.icon} ${slotMeta.label}`;
     const headerHtml = editing
       ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
            <input type="text" value="${escapeHtml(ev.name)}" id="edit-meal-name-${ev.id}"
@@ -26102,8 +26126,7 @@ function renderMealEvents() {
            <input type="date" value="${ev.date || ""}" id="edit-meal-date-${ev.id}"
              style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;" />
            <select id="edit-meal-slot-${ev.id}" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;background:white;">
-             <option value="soir"${ev.slot !== "midi" ? " selected" : ""}>🌙 Soir</option>
-             <option value="midi"${ev.slot === "midi" ? " selected" : ""}>☀️ Midi</option>
+             ${_mealSlotOptions(_MEAL_SLOTS[ev.slot] ? ev.slot : "soir")}
            </select>
            <input id="edit-meal-recipe-${ev.id}" list="mealEventRecipeList" value="${escapeHtml(recipeNameOf(ev.recipeId))}" placeholder="🔍 Recette (optionnel)"
              style="flex:1;min-width:140px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:14px;" />
