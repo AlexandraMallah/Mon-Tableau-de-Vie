@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1416</title>
+<title>Mon Tableau de Vie 🌿 · v1417</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6829,7 +6829,8 @@ function migrate(s) {
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
      ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27],
      ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7],
-     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2],
+     ["fk-prog-sauce-soja", "Sauce soja", 60, 8]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6893,7 +6894,10 @@ function migrate(s) {
        notes: "15 min\n1. Cuire les pâtes.\n2. Mijoter les tomates 10 min avec l'huile, ail et origan.\n3. Ajouter le thon égoutté, puis les pâtes et l'emmental." },
      { id: "rec-prog-tacos-crevettes", name: "Tacos de crevettes à l'avocat", emoji: "🌮", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["62", "Wrap de blé", 202, "1"], ["130", "Crevette décortiquée", 109], ["60", "Avocat", 96], ["60", "Tomate", 10], ["30", "Salade verte", 4], ["40", "Skyr nature", 22]],
-       notes: "12 min\n1. Saisir les crevettes 2 min avec paprika, cumin et citron vert.\n2. Écraser l'avocat avec citron et sel.\n3. Garnir le wrap : avocat, salade, tomates, crevettes, skyr." }
+       notes: "12 min\n1. Saisir les crevettes 2 min avec paprika, cumin et citron vert.\n2. Écraser l'avocat avec citron et sel.\n3. Garnir le wrap : avocat, salade, tomates, crevettes, skyr." },
+     { id: "rec-prog-bowl-boeuf", name: "Bowl de bœuf, riz et crudités", emoji: "🥢", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["125", "Steak Bio 5%", 163, "1"], ["55", "Riz (cru)", 193], ["100", "Concombre", 12], ["60", "Carottes", 21], ["15", "Sauce soja", 9], ["7", "Huile d'olive", 60]],
+       notes: "15 min\n1. Cuire le riz.\n2. Émietter le steak dans une poêle avec l'huile et le cuire à cœur, 6-7 min.\n3. Ajouter soja, ail et gingembre. Servir sur le riz avec les crudités." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
