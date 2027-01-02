@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1399</title>
+<title>Mon Tableau de Vie 🌿 · v1400</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -946,6 +946,25 @@
   .al-ok { width: 20px; height: 20px; margin: 0 auto 2px; border-radius: 50%; background: var(--mint); color: #04342C; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   .al-limit { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--red); pointer-events: none; }
   .al-limit span { position: absolute; right: 0; bottom: 2px; padding: 0 3px; border-radius: 4px; background: var(--card); font-size: 10px; color: var(--red); }
+  .rec-sticky { position: sticky; top: var(--sticky-stack-bottom, 74px); z-index: 5; background: var(--card); margin: 0 -8px 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); }
+  .rec-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rec-search, .rec-select { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-family: inherit; font-size: 13px; background: var(--card); color: var(--ink); }
+  .rec-search { flex: 1 1 160px; }
+  .rec-select { max-width: 100%; }
+  #recipeKcalChips { margin-top: 8px; }
+  /* « hidden » sur un parent empêche la barre de coller (règles anti-débordement du téléphone) → « clip » */
+  .view:has(.rec-sticky), .food-view:has(.rec-sticky), .card:has(> #recipeCategoryTabs) { overflow-x: clip !important; }
+  .rec-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .rec-selects { display: none; }
+  @media (max-width: 640px) {
+    .rec-sticky { top: env(safe-area-inset-top, 0px); }
+    .rec-search { flex-basis: 100%; }
+    .rec-row .rec-select { flex: 1 1 40%; }
+    .rec-chips { display: none; }
+    .rec-selects { display: flex; gap: 8px; }
+    .rec-selects .rec-select { flex: 1 1 0; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) { .rec-sticky { position: static; } }
   .wk-chart { display: flex; align-items: flex-end; gap: clamp(2px, .6vw, 5px); }
   .wk-col { flex: 1 1 0; min-width: 0; max-width: 80px; cursor: default; }
   .wk-val { font-size: 11px; line-height: 16px; height: 16px; text-align: center; white-space: nowrap; color: var(--ink-soft); }
@@ -3875,7 +3894,7 @@
     </div>
 
     <!-- Sub: Planning de repas -->
-    <div class="sub-view" data-sub="alimentation" style="width:100%;max-width:100%;overflow-x:hidden;box-sizing:border-box;">
+    <div class="sub-view" data-sub="alimentation" style="width:100%;max-width:100%;overflow-x:clip;box-sizing:border-box;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
         <button class="food-tab active" data-food="meals" onclick="switchFoodTab('meals')">🍽️ Repas</button>
         <button class="food-tab" data-food="groceries" onclick="switchFoodTab('groceries')">🛒 Courses</button>
@@ -3986,11 +4005,12 @@
             <button onclick="document.getElementById('recipeCatAddPanel').style.display='none'" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:white;cursor:pointer;font-size:12px;color:var(--ink-soft);">✕</button>
           </div>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <div class="rec-sticky">
+        <div class="rec-row">
           <input type="text" id="recipeSearch" placeholder="🔍 Chercher une recette…" oninput="renderRecipes()"
-            style="flex:1 1 160px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;" />
-          <select id="recipeSortSelect" aria-label="Trier les recettes" onchange="setRecipeSort(this.value)"
-            style="min-width:0;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;background:var(--card);color:var(--ink);">
+            class="rec-search" />
+          <select id="recipeCatFilterSelect" class="rec-select" aria-label="Catégorie" onchange="filterRecipeCategory(this.value)"></select>
+          <select id="recipeSortSelect" class="rec-select" aria-label="Trier les recettes" onchange="setRecipeSort(this.value)">
             <option value="">Plus récentes</option>
             <option value="az">A → Z</option>
             <option value="kcalAsc">Moins caloriques</option>
@@ -3998,7 +4018,8 @@
             <option value="prot">Plus de protéines</option>
           </select>
         </div>
-        <div id="recipeKcalChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center;"></div>
+        <div id="recipeKcalChips"></div>
+        </div>
         <div id="recipeList"></div>
       </div>
       </div><!-- end cuis-panel-recipes -->
@@ -6701,6 +6722,24 @@ function migrate(s) {
     );
   }
 
+  // Aliments des recettes ajoutés d'un coup à « Kcal aliments » (demande d'Alexandra, 02/01/2027). Une seule fois
+  // (drapeau), seulement pour son compte ; ids fixes = pas de doublon entre appareils. [nom, kcal, portion, unité]
+  if (!s.domestique.foodsAdded2027 && (s.domestique.recipes || []).some(r => /saumon .* la proven/i.test(r.name || ""))) {
+    const norm = t => String(t || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    s.domestique.foodKcal = s.domestique.foodKcal || [];
+    const have = new Set(s.domestique.foodKcal.map(f => norm(f.name)));
+    [["Filet de saumon", 260, "125g", "1"], ["Tomates séchées", 11, "5g", "1"], ["Bouillon poulet", 5, "100ml"], ["Bouillon légume", 17, "10g", "1"],
+     ["Courgettes", 17, "100g", "1"], ["Poireaux", 31, "100g", "1"], ["Roquette", 25, "100g"], ["Radis", 16, "100g"], ["Mangue", 180, "300g", "1"],
+     ["Basilic", 23, "100g"], ["Coriandre", 23, "100g"], ["Blanc d'oeuf", 18, "35g", "1"], ["Halloumi", 340, "100g"], ["Mascarpone", 383, "100g"],
+     ["Lait de coco", 190, "100ml"], ["Babeurre", 40, "100ml"], ["Baguette", 660, "250g", "1"], ["Chapelure", 390, "100g"], ["Maïzena", 350, "100g"],
+     ["Haricots cannellini égouttés", 108, "100g"], ["Concentré de tomate", 90, "100g"], ["Mayonnaise", 680, "100g"], ["Sauce burger", 350, "100g"],
+     ["Vinaigre de cidre", 21, "100g"], ["Huile neutre", 900, "100g"], ["Vin blanc", 80, "100ml"], ["Miel", 320, "100g"],
+     ["Pépites de chocolat blanc", 540, "100g"], ["Levure boulangère", 350, "100g"], ["Levure chimique", 100, "100g"]
+    ].forEach(([name, kcal, portion, unitLabel]) => {
+      if (!have.has(norm(name))) s.domestique.foodKcal.push({ id: "fk-base-" + norm(name).replace(/\W+/g, "-"), name, brand: "", kcal, portion, unitLabel: unitLabel || "", ingredients: [], createdAt: "2027-01-02T00:00:00.000Z" });
+    });
+    s.domestique.foodsAdded2027 = true;
+  }
   return s;
 }
 function saveState(userAction = true) {
@@ -24024,7 +24063,17 @@ function renderRecipeKcalChips() {
   }).join("");
   const inpStyle = "width:60px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:12px;";
   const lbl = "font-size:12px;color:var(--ink-soft);";
-  el.innerHTML = `<span style="${lbl}margin-right:2px;">Calories / portion :</span>${chips}`
+  const opt = (v, l, on) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`;
+  const custom = !presets.some(([, mn, mx]) => _recipeKcalMin === mn && _recipeKcalMax === mx);
+  const selects = `<div class="rec-selects">
+    <select class="rec-select" aria-label="Calories par portion" onchange="const [a,b]=this.value.split('|').map(v=>v===''?null:Number(v));setRecipeKcalRange(a,b)">`
+    + presets.map(([l, mn, mx]) => opt(`${mn ?? ""}|${mx ?? ""}`, l === "Toutes" ? "Calories" : `${l}\u00a0kcal`, _recipeKcalMin === mn && _recipeKcalMax === mx)).join("")
+    + (custom ? opt(`${_recipeKcalMin ?? ""}|${_recipeKcalMax ?? ""}`, `${_recipeKcalMin ?? 0} à ${_recipeKcalMax ?? "…"}\u00a0kcal`, true) : "")
+    + `</select>
+    <select class="rec-select" aria-label="Protéines par portion" onchange="setRecipeProtMin(this.value===''?null:Number(this.value))">`
+    + [["Protéines", null], ["≥ 10 g", 10], ["≥ 20 g", 20], ["≥ 30 g", 30]].map(([l, n]) => opt(n ?? "", l, _recipeProtMin === n)).join("")
+    + `</select></div>`;
+  el.innerHTML = selects + `<div class="rec-chips"><span style="${lbl}margin-right:2px;">Calories / portion :</span>${chips}`
     + `<span style="${lbl}margin-left:4px;">ou de</span>`
     + `<input type="number" id="recipeKcalMinInput" min="0" placeholder="min" value="${_recipeKcalMin??''}" oninput="applyRecipeKcalCustom()" style="${inpStyle}" />`
     + `<span style="${lbl}">à</span>`
@@ -24034,7 +24083,7 @@ function renderRecipeKcalChips() {
     + [["Toutes", null], ["≥ 10 g", 10], ["≥ 20 g", 20], ["≥ 30 g", 30]].map(([l, n]) => {
       const active = _recipeProtMin === n;
       return `<button onclick="setRecipeProtMin(${n})" style="font-size:12px;padding:5px 12px;border-radius:20px;border:1.5px solid ${active?'var(--lavender)':'var(--line)'};background:${active?'var(--lavender-soft)':'white'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${active?'700':'500'};">${l}</button>`;
-    }).join("") + `</div>`;
+    }).join("") + `</div></div>`;
 }
 function setRecipeKcalRange(mn, mx) { _recipeKcalMin = mn; _recipeKcalMax = mx; renderRecipes(); }
 function applyRecipeKcalCustom() {
@@ -24069,6 +24118,12 @@ function renderRecipeCategoryTabs() {
   });
   cards += `<div onclick="manageRecipeCategories()" style="border:2px dashed var(--line);border-radius:16px;padding:14px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:74px;color:var(--ink-soft);font-size:13px;font-weight:600;">+ Catégorie</div>`;
   el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;width:100%;">${cards}</div>`;
+  // Même choix dans la barre qui reste à l'écran pendant le défilement
+  const filt = document.getElementById("recipeCatFilterSelect");
+  if (filt) {
+    filt.innerHTML = '<option value="">Toutes les catégories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    filt.value = _recipeCategoryFilter;
+  }
   // Mettre à jour le select dans la modal
   const sel = document.getElementById("recipeModalCategory");
   if (sel) {
@@ -24218,9 +24273,13 @@ function addRecipeIngredient(ing) {
 // sans elle, changer les grammes donnait 0 kcal. La base = les valeurs enregistrées (le rapport kcal/g, kcal/pièce reste le même).
 function _recInitBaseFromSaved(row, ing) {
   const num = v => parseFloat(String(v == null ? "" : v).replace(",", ".")) || 0;
-  const g = num(ing.quantity), u = num(ing.unit), k = Number(ing.kcal) || 0;
+  const g = num(ing.quantity) * (/\d\s*kg/i.test(ing.quantity || "") ? 1000 : 1), u = num(ing.unit), k = Number(ing.kcal) || 0;
   // Kcal vides/0 mais des grammes et un aliment connu de « Kcal aliments » : on les recalcule d'après la liste dès l'ouverture
-  if (!(k > 0)) { if (g > 0 && _recEnsureBase(row, "g", true)) _recScaleFromG(row); return; }
+  if (!(k > 0)) {
+    if (g > 0) { if (_recEnsureBase(row, "g", true)) _recScaleFromG(row); }
+    else if (u > 0 && _recEnsureBase(row, "u", true) && row.dataset.hasUnits) _recScaleFromUnit(row);
+    return;
+  }
   if (g > 0) row.dataset.baseG = g;
   if (u > 0) { row.dataset.baseUnits = u; row.dataset.hasUnits = "1"; }
   row.dataset.baseKcal = k;
@@ -24362,7 +24421,7 @@ function _recScaleFromG(row) {
   const qtyInput  = row.querySelector('.rec-ing-qty');
   const unitInput = row.querySelector('.rec-ing-unit');
   const kcalInput = row.querySelector('.rec-ing-kcal');
-  const newG = parseFloat(String(qtyInput?.value).replace(",", "."));
+  const newG = parseFloat(String(qtyInput?.value).replace(",", ".")) * (/\d\s*kg/i.test(qtyInput?.value || "") ? 1000 : 1);
   if (!newG) return;
   if (!_recEnsureBase(row, "g")) return; // pas de base connue : on ne touche JAMAIS aux kcal (avant : remis à 0)
   const baseG     = parseFloat(row.dataset.baseG) || 0;
