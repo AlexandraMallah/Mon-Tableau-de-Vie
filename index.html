@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1411</title>
+<title>Mon Tableau de Vie 🌿 · v1412</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6827,7 +6827,7 @@ function migrate(s) {
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
     [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8],
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
-     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6881,8 +6881,8 @@ function migrate(s) {
        ingredients: [["120", "Filet de saumon", 250], ["200", "Poireaux", 62], ["150", "Pommes de terre", 120], ["5", "Huile d'olive", 43]],
        notes: "25 min\n1. Cuire les pommes de terre 15-20 min à l'eau.\n2. Faire fondre les poireaux émincés 15 min à couvert avec l'huile et un peu d'eau.\n3. Cuire le saumon 4 min côté peau, 2-3 min de l'autre." },
      { id: "rec-prog-wrap-poulet", name: "Wrap poulet, skyr et crudités", emoji: "🌯", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
-       ingredients: [["62", "Wrap de blé", 202, "1"], ["120", "Poulet", 144], ["50", "Skyr nature", 28], ["80", "Concombre", 10], ["60", "Carottes", 21], ["30", "Salade verte", 4], ["5", "Huile d'olive", 43]],
-       notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Sauce : skyr, citron, ail, sel.\n3. Garnir le wrap tiède de sauce, crudités et poulet. Rouler serré." }
+       ingredients: [["62", "Wrap de blé", 202, "1"], ["120", "Poulet", 144], ["20", "Emmental", 74], ["80", "Concombre", 10], ["60", "Carottes", 21], ["30", "Salade verte", 4], ["5", "Huile d'olive", 43]],
+       notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -6900,6 +6900,16 @@ function migrate(s) {
         r.notes = String(r.notes || "").replace("Battre les 2 œufs, saler", "Battre les 2 œufs avec le lait, saler");
       }
       done["oeufs-lait"] = true;
+    }
+    // Wrap déjà en place : l'emmental remplace le skyr (sa demande)
+    if (!done["wrap-emmental"]) {
+      const r = (s.domestique.recipes || []).find(x => x.id === "rec-prog-wrap-poulet");
+      const i = r ? (r.ingredients || []).findIndex(x => x.name === "Skyr nature") : -1;
+      if (i >= 0) {
+        r.ingredients[i] = { id: r.id + "-emmental", quantity: "20", unit: "", name: "Emmental", kcal: 74 };
+        r.notes = String(r.notes || "").replace("Sauce : skyr, citron", "Assaisonner : citron").replace("de sauce, crudités et poulet", "de crudités, poulet et emmental");
+      }
+      done["wrap-emmental"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
