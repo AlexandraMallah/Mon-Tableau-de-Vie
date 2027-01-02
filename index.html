@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1425</title>
+<title>Mon Tableau de Vie 🌿 · v1426</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6899,7 +6899,7 @@ function migrate(s) {
        ingredients: [["62", "Wrap de blé", 202, "1"], ["120", "Poulet", 144], ["20", "Emmental", 74], ["80", "Concombre", 10], ["60", "Carottes", 21], ["30", "Salade verte", 4], ["5", "Huile d'olive", 43]],
        notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." },
      { id: "rec-prog-crevettes-coco", name: "Crevettes coco-curry et riz", emoji: "🍤", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
-       ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70], ["50", "Riz (cru)", 175], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
+       ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70, "0.5"], ["50", "Riz (cru)", 175], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
        notes: "20 min\n1. Cuire le riz.\n2. Revenir l'oignon dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." },
      { id: "rec-prog-pates-thon", name: "Pâtes complètes thon-tomate", emoji: "🍝", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["60", "Pâtes complètes", 210], ["110", "Thon au naturel", 108], ["200", "Tomate concassée", 50], ["10", "Emmental", 37], ["8", "Huile d'olive", 68]],
@@ -7007,6 +7007,15 @@ function migrate(s) {
         if (!cats.includes("Programme janvier")) { r.categories = [...cats, "Programme janvier"]; r.category = r.categories[0]; }
       });
       done["basquaise-risotto-janvier"] = true;
+    }
+    // Lait de coco léger en briques de 200 ml, comme l'autre : 1 unité = 1 brique
+    if (!done["coco-leger-200"]) {
+      const f = foods.find(x => x.id === "fk-prog-coco-leger" && x.kcal === 70);
+      if (f) Object.assign(f, { kcal: 140, protein: 1.4, portion: "200ml", unitLabel: "1" });
+      const r = (s.domestique.recipes || []).find(x => x.id === "rec-prog-crevettes-coco");
+      const i = r && (r.ingredients || []).find(x => x.name === "Lait de coco léger");
+      if (i && !i.unit && String(i.quantity).trim() === "100") i.unit = "0.5";
+      done["coco-leger-200"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
@@ -25936,7 +25945,8 @@ function generateMealGroceries() {
   const label = a => {
     const weight = [a.g ? amount(a.g, "g", "kg") : "", a.ml ? amount(a.ml, "ml", "L") : ""].filter(Boolean).join(" + ");
     const parts = [];
-    if (a.n && !a.loose) parts.push(`× ${fmt(a.n)}${weight ? ` (${weight})` : ""}`); else if (weight) parts.push(weight);
+    // On achète des pièces entières : « × 1 » et le poids réellement nécessaire
+    if (a.n && !a.loose) parts.push(`× ${Math.ceil(a.n - 0.01)}${weight ? ` (${weight})` : ""}`); else if (weight) parts.push(weight);
     if (a.texts.length) parts.push(a.texts.join(", "));
     if (!parts.length && a.times > 1) parts.push(`× ${a.times}`);
     return a.name + (parts.length ? "\u00a0: " + parts.join(" + ") : "");
