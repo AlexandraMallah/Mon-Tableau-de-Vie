@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1424</title>
+<title>Mon Tableau de Vie 🌿 · v1425</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2669,7 +2669,9 @@
   <!-- Modal : choisir une recette pour un repas du planning (hors section : utilisée depuis l'onglet Domestique) -->
   <div class="modal-bg" id="mealRecipePickModal" onmousedown="_mrpBdDown=event.target===this" onclick="if(event.target===this&&_mrpBdDown)closeMealRecipePick()">
     <div class="modal" style="max-width:480px;max-height:88vh;overflow-y:auto;" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
-      <h2 id="mealRecipePickTitle" style="margin:0 0 12px;">📖 Choisir une recette</h2>
+      <h2 id="mealRecipePickTitle" style="margin:0 0 12px;">🍽️ Composer le repas</h2>
+      <div id="mealComposer" style="margin-bottom:12px;"></div>
+      <div id="mealTabs" style="display:flex;gap:6px;margin-bottom:10px;"></div>
       <input type="text" id="mealRecipeSearch" placeholder="🔍 Chercher par nom…" oninput="renderMealRecipeList()"
         style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;box-sizing:border-box;" />
       <div id="mealRecipeCatFilter" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;"></div>
@@ -2678,7 +2680,7 @@
       <div class="actions" style="margin-top:14px;">
         <button class="danger" onclick="pickMealRecipe('')">Vider ce repas</button>
         <div class="spacer"></div>
-        <button class="secondary" onclick="closeMealRecipePick()">Fermer</button>
+        <button class="secondary" onclick="closeMealRecipePick()">Terminé</button>
       </div>
     </div>
   </div>
@@ -3932,7 +3934,7 @@
       <div class="card" style="margin-bottom:14px;">
         <div class="card-row" style="margin-bottom:14px;">
           <h2 style="margin:0;">🗓️ Repas de la semaine</h2>
-          <span style="font-size:12px;color:var(--ink-soft);">Clique sur un créneau pour éditer</span>
+          <span style="font-size:12px;color:var(--ink-soft);">Clique sur un créneau pour composer le repas</span>
         </div>
         <div id="mealWeekGrid"></div>
       </div>
@@ -25665,18 +25667,17 @@ function renderFoodKcal() {
 /* ── Choisir une recette pour un repas du planning (fenêtre centrée) ── */
 let _mrpBdDown = false;
 let _mealPickDate = "", _mealPickSlot = "";
-let _mealCatFilter = "", _mealKcalMin = null, _mealKcalMax = null, _mealProtMin = null;
+let _mealCatFilter = "", _mealKcalMin = null, _mealKcalMax = null, _mealProtMin = null, _mealTab = "recettes";
 
 function pickRecipeForMeal(dateKey, slot) {
-  const recipes = state.domestique.recipes || [];
-  if (!recipes.length) { showToast("🍳 Aucune recette — crée-en une dans l'onglet Cuisine."); return; }
   _mealPickDate = dateKey; _mealPickSlot = slot;
   _mealCatFilter = ""; _mealKcalMin = null; _mealKcalMax = null; _mealProtMin = null;
+  _mealTab = (state.domestique.recipes || []).length ? "recettes" : "aliments";
   const s = document.getElementById("mealRecipeSearch"); if (s) s.value = "";
   const t = document.getElementById("mealRecipePickTitle");
-  if (t) t.textContent = `📖 Recette — ${_MEAL_SLOTS[slot].label}`;
-  renderMealRecipeFilters();
-  renderMealRecipeList();
+  if (t) t.textContent = `${_MEAL_SLOTS[slot].icon} ${_MEAL_SLOTS[slot].label} — ${_fmtDayFr(new Date(dateKey + "T12:00:00"))}`;
+  _renderMealComposer();
+  _setMealTab(_mealTab);
   document.getElementById("mealRecipePickModal").classList.add("open");
 }
 function closeMealRecipePick() { document.getElementById("mealRecipePickModal").classList.remove("open"); }
@@ -25727,7 +25728,19 @@ function applyMealKcalCustom() {
 function renderMealRecipeList() {
   const el = document.getElementById("mealRecipeList");
   if (!el) return;
-  const q = (document.getElementById("mealRecipeSearch")?.value || "").toLowerCase();
+  const typed = (document.getElementById("mealRecipeSearch")?.value || "").trim();
+  const q = typed.toLowerCase();
+  // Ce qu'elle tape peut aussi être ajouté tel quel (« légumes », « pain »…)
+  const freeRow = typed ? `<div onclick="_mealAddText()" style="padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--accent-ink);">＋ Ajouter « ${escapeHtml(typed)} » tel quel</div>` : "";
+  if (_mealTab === "aliments") {
+    const foods = (state.domestique.foodKcal || []).filter(f => _normName(f.name).includes(_normName(typed)))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), "fr", { sensitivity: "base" }));
+    el.innerHTML = freeRow + foods.map(f => `<div onclick="_mealAddFood(${_jsq(f.id)})" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;">
+      <div style="min-width:0;font-size:14px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;">${escapeHtml(f.name)}</div>
+      <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap;">${Number(f.kcal) || 0}\u00a0kcal · ${escapeHtml(f.portion || "100g")}</span>
+    </div>`).join("") || `<div style="padding:16px;text-align:center;color:var(--ink-softer);font-size:13px;">Aucun aliment trouvé</div>`;
+    return;
+  }
   let recipes = state.domestique.recipes || [];
   if (_mealCatFilter) recipes = recipes.filter(r => _recCats(r).includes(_mealCatFilter));
   if (q) recipes = recipes.filter(r => r.name.toLowerCase().includes(q));
@@ -25742,8 +25755,8 @@ function renderMealRecipeList() {
   }
   if (_mealProtMin != null) recipes = recipes.filter(r => (recipeDensity(r) ?? -1) >= _mealProtMin)
     .sort((a, b) => recipeDensity(b) - recipeDensity(a));
-  if (!recipes.length) { el.innerHTML = `<div style="padding:16px;text-align:center;color:var(--ink-softer);font-size:13px;">Aucune recette trouvée</div>`; return; }
-  el.innerHTML = recipes.map(r => {
+  if (!recipes.length) { el.innerHTML = freeRow + `<div style="padding:16px;text-align:center;color:var(--ink-softer);font-size:13px;">Aucune recette trouvée</div>`; return; }
+  el.innerHTML = freeRow + recipes.map(r => {
     const k = recipeKcal(r);
     return `<div onclick="pickMealRecipe('${r.id}')" style="padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;">
       <div style="min-width:0;">
@@ -25756,67 +25769,187 @@ function renderMealRecipeList() {
   }).join("");
 }
 
-function pickMealRecipe(id) {
+/* ── Composition d'un repas : plusieurs éléments par créneau ──
+   day[slot+"Items"] = [{id, name, recipeId?, foodId?, g?, n?, kcal?}] ; day[slot] = les noms réunis (résumés, piliers),
+   day[slot+"RecipeId"] = 1re recette. Ancien format (un seul texte) lu tel quel par _mealItems. */
+function _mealItems(plan, slot) {
+  if (Array.isArray(plan?.[slot + "Items"])) return plan[slot + "Items"];
+  return plan?.[slot] ? [{ id: "old-" + slot, name: plan[slot], recipeId: plan[slot + "RecipeId"] || "" }] : [];
+}
+function _setMealItems(dateKey, slot, items) {
   if (!state.domestique.mealPlan) state.domestique.mealPlan = {};
-  if (!state.domestique.mealPlan[_mealPickDate]) state.domestique.mealPlan[_mealPickDate] = {};
-  if (!id) {
-    state.domestique.mealPlan[_mealPickDate][_mealPickSlot] = "";
-    state.domestique.mealPlan[_mealPickDate][_mealPickSlot+"RecipeId"] = "";
-  } else {
-    const rec = (state.domestique.recipes||[]).find(r => r.id === id);
-    if (!rec) return;
-    state.domestique.mealPlan[_mealPickDate][_mealPickSlot] = rec.name;
-    state.domestique.mealPlan[_mealPickDate][_mealPickSlot+"RecipeId"] = rec.id;
-  }
-  saveState(); closeMealRecipePick(); renderMealWeekGrid();
+  const day = state.domestique.mealPlan[dateKey] || (state.domestique.mealPlan[dateKey] = {});
+  if (items.length) day[slot + "Items"] = items; else delete day[slot + "Items"];
+  day[slot] = items.map(i => i.name).join(" + ");
+  day[slot + "RecipeId"] = items.find(i => i.recipeId)?.recipeId || "";
+}
+const _curMealItems = () => _mealItems(state.domestique.mealPlan?.[_mealPickDate], _mealPickSlot);
+const _newMealId = () => "mi-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5);
+function _saveCurMeal(items) {
+  _setMealItems(_mealPickDate, _mealPickSlot, items);
+  saveState(); _renderMealComposer(); renderMealWeekGrid();
+}
+// Portion d'un aliment de « Kcal aliments » : grammes et, s'il se compte à la pièce, nombre de pièces
+function _foodPortionInfo(f) {
+  const m = String(f?.portion || "").replace(",", ".").match(/([\d.]+)\s*(kg|cl|ml|l|g)?/i);
+  let g = m ? parseFloat(m[1]) : 100;
+  const u = (m?.[2] || "").toLowerCase();
+  if (u === "kg" || u === "l") g *= 1000; else if (u === "cl") g *= 10;
+  const n = parseFloat(String(f?.unitLabel || "").replace(",", "."));
+  return { g: g || 100, n: n > 0 ? n : 0, ml: u === "ml" || u === "cl" || u === "l" };
+}
+function _mealItemKcal(i) {
+  if (i.recipeId) { const r = (state.domestique.recipes || []).find(x => x.id === i.recipeId); return r ? recipeKcal(r).per : 0; }
+  return Number(i.kcal) || 0;
+}
+function _mealAdd(item) {
+  _saveCurMeal([..._curMealItems(), item]);
+  showToast(`✓ « ${item.name} » ajouté`);
+}
+function pickMealRecipe(id) {
+  if (!id) return _saveCurMeal([]);
+  const rec = (state.domestique.recipes || []).find(r => r.id === id);
+  if (rec) _mealAdd({ id: _newMealId(), name: rec.name, recipeId: rec.id });
+}
+function _mealAddFood(id) {
+  const f = (state.domestique.foodKcal || []).find(x => x.id === id);
+  if (!f) return;
+  const p = _foodPortionInfo(f);
+  _mealAdd({ id: _newMealId(), name: f.name, foodId: f.id, g: p.g, n: p.n, kcal: Number(f.kcal) || 0 });
+}
+function _mealAddText() {
+  const input = document.getElementById("mealRecipeSearch");
+  const name = (input?.value || "").trim();
+  if (!name) return;
+  input.value = "";
+  _mealAdd({ id: _newMealId(), name });
+  renderMealRecipeList();
+}
+function _mealRemoveItem(id) { _saveCurMeal(_curMealItems().filter(i => i.id !== id)); }
+// Changer les grammes d'un aliment : les pièces et les kcal suivent
+function _mealSetGrams(id, value) {
+  const g = parseFloat(String(value).replace(",", "."));
+  if (!(g > 0)) return _renderMealComposer();
+  _saveCurMeal(_curMealItems().map(i => {
+    if (i.id !== id) return i;
+    const f = (state.domestique.foodKcal || []).find(x => x.id === i.foodId);
+    const p = f ? _foodPortionInfo(f) : { g: i.g, n: i.n };
+    const ratio = g / (p.g || 100);
+    return { ...i, g, n: p.n ? Math.round(p.n * ratio * 100) / 100 : 0, kcal: Math.round((f ? Number(f.kcal) || 0 : i.kcal) * ratio) };
+  }));
+}
+function _renderMealComposer() {
+  const el = document.getElementById("mealComposer");
+  if (!el) return;
+  const items = _curMealItems();
+  const total = items.reduce((s, i) => s + _mealItemKcal(i), 0);
+  el.innerHTML = items.length ? `<div style="border:1.5px solid var(--lavender);border-radius:12px;padding:4px 12px;">
+    ${items.map(i => `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);">
+      <div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;">${escapeHtml(i.name)}</div>
+      ${i.foodId ? `<input type="text" inputmode="decimal" value="${String(i.g).replace(".", ",")}" aria-label="Grammes de ${escapeHtml(i.name)}" onchange="_mealSetGrams(${_jsq(i.id)}, this.value)" style="width:58px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13px;text-align:right;" /><span style="font-size:12px;color:var(--ink-soft);">g</span>` : ""}
+      <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap;">${_mealItemKcal(i) ? _mealItemKcal(i) + "\u00a0kcal" : ""}</span>
+      <button type="button" onclick="_mealRemoveItem(${_jsq(i.id)})" aria-label="Retirer ${escapeHtml(i.name)}" style="background:none;border:none;cursor:pointer;font-size:14px;color:var(--ink-softer);padding:4px;">✕</button>
+    </div>`).join("")}
+    <div style="padding:7px 0;font-size:13px;color:var(--ink);">Total\u00a0: <strong>${total}\u00a0kcal</strong></div>
+  </div>` : `<div style="font-size:12px;color:var(--ink-soft);">Rien au menu pour l’instant. Touche une recette ou un aliment pour l’ajouter.</div>`;
+}
+function _setMealTab(tab) {
+  _mealTab = tab;
+  const bar = document.getElementById("mealTabs");
+  if (bar) bar.innerHTML = [["recettes", "📖 Recettes"], ["aliments", "🥕 Aliments"]].map(([k, l]) => {
+    const on = k === tab;
+    return `<button type="button" onclick="_setMealTab('${k}')" aria-pressed="${on}" style="flex:1;font-size:13px;padding:8px;border-radius:10px;border:1.5px solid ${on ? 'var(--lavender)' : 'var(--line)'};background:${on ? 'var(--lavender-soft)' : 'var(--card)'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${on ? '700' : '500'};">${l}</button>`;
+  }).join("");
+  ["mealRecipeCatFilter", "mealRecipeKcalFilter"].forEach(id => { const f = document.getElementById(id); if (f) f.style.display = tab === "recettes" ? "flex" : "none"; });
+  if (tab === "recettes") renderMealRecipeFilters();
+  renderMealRecipeList();
 }
 
-// Générer la liste de courses à partir des recettes du planning
+// Quantité d'un ingrédient pour les courses : grammes (ou ml), pièces, et ce qui ne se calcule pas (texte)
+function _groceryQty(ing) {
+  const num = v => {
+    const t = String(v ?? "").trim().replace(",", ".").replace("½", "0.5").replace("¼", "0.25");
+    const f = t.match(/^(\d+)\s*\/\s*(\d+)$/);
+    return f ? f[1] / f[2] : /^[\d.]+$/.test(t) ? parseFloat(t) : NaN;
+  };
+  const q = String(ing.quantity ?? "").trim(), u = String(ing.unit ?? "").trim();
+  const out = { g: 0, ml: 0, n: num(u) > 0 ? num(u) : 0, text: "" };
+  const m = q.match(/^([\d.,]+)\s*(kg|g|ml|cl|l)$/i) || (/^(kg|g|ml|cl|l)$/i.test(u) ? [null, q, u] : null);
+  if (m) {
+    const v = num(m[1]) || 0, unit = m[2].toLowerCase();
+    if (unit === "g" || unit === "kg") out.g = v * (unit === "kg" ? 1000 : 1);
+    else out.ml = v * (unit === "l" ? 1000 : unit === "cl" ? 10 : 1);
+    return out;
+  }
+  const v = num(q);
+  // Une fraction (« 1/2 ») ou ½ désigne des pièces, pas des grammes
+  if (/[\/½¼]/.test(q) && v > 0) { if (!out.n) out.n = v; }
+  else if (v > 0) out.g = v;
+  else if (q) out.text = q;
+  if (u && !(num(u) > 0)) out.text = (out.text ? out.text + " " : "") + u;
+  return out;
+}
+
+// Générer la liste de courses de la semaine affichée
 function generateMealGroceries() {
   const weekStart = getMealWeekStart();
   const recipes = state.domestique.recipes || [];
-  const aggregated = {}; // "name|unit" -> { name, unit, quantity }
-  let found = 0;
-  for (let i = 0; i < 14; i++) {
+  const agg = {}; // nom normalisé -> { name, g, ml, n, times, texts }
+  const add = (name, q) => {
+    const k = _normName(name);
+    if (!k) return;
+    const a = agg[k] || (agg[k] = { name, g: 0, ml: 0, n: 0, times: 0, texts: [], loose: false });
+    if ((q.g || q.ml) && !q.n) a.loose = true; // du poids sans nombre de pièces : on n'affiche pas de « × »
+    a.g += q.g || 0; a.ml += q.ml || 0; a.n += q.n || 0; a.times += q.times || 0;
+    if (q.text) a.texts.push(q.text);
+  };
+  const planned = {}; // recette -> nombre de fois au menu
+  for (let i = 0; i < 7; i++) {
     const d = new Date(weekStart); d.setDate(d.getDate() + i);
-    const key = todayKey(d);
-    const plan = state.domestique.mealPlan?.[key] || {};
-    Object.keys(_MEAL_SLOTS).forEach(slot => {
-      const recId = plan[slot+"RecipeId"];
-      if (!recId) return;
-      const rec = recipes.find(r => r.id === recId);
-      if (!rec) return;
-      found++;
-      (rec.ingredients||[]).forEach(ing => {
-        const k = ing.name.toLowerCase()+"|"+(ing.unit||"");
-        if (!aggregated[k]) aggregated[k] = { name: ing.name, unit: ing.unit||"", quantity: 0, qtyStr: "" };
-        const n = parseFloat(String(ing.quantity).replace(",","."));
-        if (!isNaN(n)) aggregated[k].quantity += n;
-        else aggregated[k].qtyStr = (aggregated[k].qtyStr ? aggregated[k].qtyStr+", " : "") + ing.quantity;
-      });
+    const plan = state.domestique.mealPlan?.[todayKey(d)];
+    Object.keys(_MEAL_SLOTS).forEach(slot => _mealItems(plan, slot).forEach(item => {
+      if (item.recipeId && recipes.some(r => r.id === item.recipeId)) planned[item.recipeId] = (planned[item.recipeId] || 0) + 1;
+      else if (item.foodId) add(item.name, { g: item.g, n: item.n });
+      else add(item.name, { times: 1 });
+    }));
+  }
+  // Une recette de 4 portions mise une à quatre fois = une seule préparation
+  Object.entries(planned).forEach(([id, count]) => {
+    const rec = recipes.find(r => r.id === id);
+    const batches = Math.ceil(count / (rec.servings > 0 ? rec.servings : 1));
+    if (!(rec.ingredients || []).length) add(rec.name, { times: count });
+    (rec.ingredients || []).forEach(ing => {
+      const q = _groceryQty(ing);
+      add(ing.name, { g: q.g * batches, ml: q.ml * batches, n: q.n * batches, text: q.text && batches > 1 ? `${batches} × ${q.text}` : q.text });
     });
-  }
-  if (found === 0) { showToast("Aucune recette dans le planning — assigne des recettes d'abord."); return; }
-  // Ajouter à la liste de courses
-  if (!state.domestique.groceryEvents) state.domestique.groceryEvents = [];
-  let evId = state.domestique.groceryEvents.find(e => e.name === "Courses semaine")?.id;
-  if (!evId) {
-    evId = "ev-courses-" + Date.now();
-    state.domestique.groceryEvents.push({ id: evId, name: "Courses semaine", date: todayKey() });
-  }
-  if (!state.domestique.groceries) state.domestique.groceries = [];
-  // Met à jour l'article existant plutôt que d'en recréer un si le même ingrédient (ingKey) a déjà
-  // été ajouté à cet événement par une génération précédente — sinon relancer la génération après
-  // avoir modifié le planning de la semaine dupliquait chaque ingrédient à chaque fois.
-  let added = 0, updated = 0;
-  Object.entries(aggregated).forEach(([k, item]) => {
-    const qty = item.quantity > 0 ? (Number.isInteger(item.quantity) ? String(item.quantity) : item.quantity.toFixed(1)) : item.qtyStr;
-    const label = (qty ? qty+" "+(item.unit?item.unit+" ":"") : "") + item.name;
-    const existing = state.domestique.groceries.find(g => g.eventId === evId && g.ingKey === k);
-    if (existing) { existing.name = label; updated++; }
-    else { state.domestique.groceries.push({ id: "g"+Date.now()+Math.random().toString(36).slice(2,5), name: label, eventId: evId, ingKey: k, checked: false }); added++; }
   });
-  saveState();
+  if (!Object.keys(agg).length) { showToast("Rien au menu cette semaine — remplis d'abord les repas."); return; }
+
+  const weekKey = todayKey(weekStart);
+  const evId = "ev-courses-" + weekKey;
+  if (!state.domestique.groceryEvents) state.domestique.groceryEvents = [];
+  if (!state.domestique.groceryEvents.some(e => e.id === evId)) {
+    state.domestique.groceryEvents.push({ id: evId, name: `Courses semaine du ${weekStart.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`, date: todayKey() });
+  }
+  const fmt = n => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  const amount = (v, unit, big) => v >= 1000 ? `${fmt(v / 1000)}\u00a0${big}` : `${fmt(Math.round(v))}\u00a0${unit}`;
+  const label = a => {
+    const weight = [a.g ? amount(a.g, "g", "kg") : "", a.ml ? amount(a.ml, "ml", "L") : ""].filter(Boolean).join(" + ");
+    const parts = [];
+    if (a.n && !a.loose) parts.push(`× ${fmt(a.n)}${weight ? ` (${weight})` : ""}`); else if (weight) parts.push(weight);
+    if (a.texts.length) parts.push(a.texts.join(", "));
+    if (!parts.length && a.times > 1) parts.push(`× ${a.times}`);
+    return a.name + (parts.length ? "\u00a0: " + parts.join(" + ") : "");
+  };
+  // Relancer la génération met la liste à jour : les articles devenus inutiles et non cochés disparaissent
+  state.domestique.groceries = (state.domestique.groceries || []).filter(g => !(g.eventId === evId && g.ingKey && !agg[g.ingKey] && !g.checked));
+  let added = 0, updated = 0;
+  Object.entries(agg).sort((a, b) => a[1].name.localeCompare(b[1].name, "fr")).forEach(([k, a]) => {
+    const existing = state.domestique.groceries.find(g => g.eventId === evId && g.ingKey === k);
+    if (existing) { existing.name = label(a); updated++; }
+    else { state.domestique.groceries.push({ id: "g" + Date.now() + Math.random().toString(36).slice(2, 5), name: label(a), eventId: evId, ingKey: k, checked: false }); added++; }
+  });
+  saveState(); renderGroceries();
   showToast(`🛒 ${added} ingrédient${added>1?"s":""} ajouté${added>1?"s":""}${updated ? `, ${updated} mis à jour` : ""} aux courses !`);
   // Aller aux courses
   document.querySelector('[data-sub="alimentation"]')?.click();
@@ -26007,43 +26140,14 @@ function renderMealWeekGrid() {
     <div class="meal-day-row${isToday ? " meal-today" : ""}">
       <div class="meal-day-label">${dayShort[i%7]}<span class="meal-day-num">${dayNum}</span></div>
       ${Object.entries(_MEAL_SLOTS).map(([slot, m]) => `
-      <div class="meal-slot" style="position:relative;" onclick="editMealSlot('${key}','${slot}',this)">
-        <button onclick="event.stopPropagation();pickRecipeForMeal('${key}','${slot}')" title="Choisir une recette" style="position:absolute;top:4px;right:4px;background:none;border:none;cursor:pointer;font-size:12px;opacity:0.5;">📖</button>
+      <div class="meal-slot" style="position:relative;" onclick="pickRecipeForMeal('${key}','${slot}')">
+        <span aria-hidden="true" style="position:absolute;top:4px;right:8px;font-size:14px;color:var(--ink-softer);">＋</span>
         <span class="meal-slot-label">${m.label}</span>
-        <span class="meal-slot-value${plan[slot] ? "" : " empty"}">${plan[slot] ? escapeHtml(plan[slot]) : "—"}</span>
+        ${_mealItems(plan, slot).map(i => `<span class="meal-slot-value" style="display:block;">${escapeHtml(i.name)}</span>`).join("") || `<span class="meal-slot-value empty">—</span>`}
       </div>`).join("")}
     </div>`;
   }
   grid.innerHTML = html;
-}
-
-function editMealSlot(dateKey, slot, slotEl) {
-  // slotEl peut être le span de valeur (.meal-slot-value) OU son parent (.meal-slot)
-  const isValueSpan = slotEl.classList && slotEl.classList.contains("meal-slot-value");
-  const valueSpan = isValueSpan ? slotEl : slotEl.querySelector(".meal-slot-value");
-  const container = isValueSpan ? slotEl.parentElement : slotEl;
-  if (!valueSpan || (container && container.querySelector("input"))) return;
-  const current = state.domestique.mealPlan?.[dateKey]?.[slot] || "";
-  const currentRecipeId = state.domestique.mealPlan?.[dateKey]?.[slot+"RecipeId"] || "";
-  const input = document.createElement("input");
-  input.value = current;
-  input.placeholder = _MEAL_SLOTS[slot].hint;
-  valueSpan.replaceWith(input);
-  input.focus(); input.select();
-  const save = () => {
-    const val = input.value.trim();
-    if (!state.domestique.mealPlan) state.domestique.mealPlan = {};
-    if (!state.domestique.mealPlan[dateKey]) state.domestique.mealPlan[dateKey] = {};
-    if (val) state.domestique.mealPlan[dateKey][slot] = val;
-    else delete state.domestique.mealPlan[dateKey][slot];
-    saveState();
-    renderMealWeekGrid();
-  };
-  input.addEventListener("blur", save);
-  input.addEventListener("keydown", e => {
-    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
-    if (e.key === "Escape") { input.value = current; input.blur(); }
-  });
 }
 
 /* ---- état UI meal events ---- */
@@ -26335,18 +26439,17 @@ function addMealEvent() {
 }
 // Crée/place l'entrée du planning de la semaine pour un repas (retire l'ancienne place si déplacé)
 function _syncMealEventToPlan(ev, oldDate, oldSlot) {
-  if (!state.domestique.mealPlan) state.domestique.mealPlan = {};
-  if (oldDate && oldSlot) {
-    const p = state.domestique.mealPlan[oldDate];
-    if (p && p[oldSlot] === ev.name) { delete p[oldSlot]; delete p[oldSlot + "RecipeId"]; }
-  }
-  if (!state.domestique.mealPlan[ev.date]) state.domestique.mealPlan[ev.date] = {};
-  state.domestique.mealPlan[ev.date][ev.slot || "soir"] = ev.name;
-  state.domestique.mealPlan[ev.date][(ev.slot || "soir") + "RecipeId"] = ev.recipeId || "";
+  const others = (date, slot, name) => _mealItems(state.domestique.mealPlan?.[date], slot)
+    .filter(i => i.id !== "ev-" + ev.id && !(i.id.startsWith("old-") && i.name === name));
+  if (oldDate && oldSlot) _setMealItems(oldDate, oldSlot, others(oldDate, oldSlot, ev.name));
+  const slot = ev.slot || "soir";
+  _setMealItems(ev.date, slot, [...others(ev.date, slot, ev.name), { id: "ev-" + ev.id, name: ev.name, recipeId: ev.recipeId || "" }]);
 }
 function _removeMealEventFromPlan(ev) {
-  const p = state.domestique.mealPlan?.[ev.date];
-  if (p && p[ev.slot || "soir"] === ev.name) { delete p[ev.slot || "soir"]; delete p[(ev.slot || "soir") + "RecipeId"]; }
+  const slot = ev.slot || "soir";
+  const items = _mealItems(state.domestique.mealPlan?.[ev.date], slot);
+  const rest = items.filter(i => i.id !== "ev-" + ev.id && !(i.id.startsWith("old-") && i.name === ev.name));
+  if (rest.length !== items.length) _setMealItems(ev.date, slot, rest);
 }
 // Ajoute une recette comme plat (avec ses ingrédients) à un repas
 function _addRecipeDishTo(ev, rec) {
