@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1414</title>
+<title>Mon Tableau de Vie 🌿 · v1415</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6828,7 +6828,8 @@ function migrate(s) {
     [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8],
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
      ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27],
-     ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7],
+     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6886,7 +6887,10 @@ function migrate(s) {
        notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." },
      { id: "rec-prog-crevettes-coco", name: "Crevettes coco-curry et riz", emoji: "🍤", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70], ["50", "Riz (cru)", 175], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
-       notes: "20 min\n1. Cuire le riz.\n2. Revenir l'oignon dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." }
+       notes: "20 min\n1. Cuire le riz.\n2. Revenir l'oignon dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." },
+     { id: "rec-prog-pates-thon", name: "Pâtes complètes thon-tomate", emoji: "🍝", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["60", "Pâtes complètes", 210], ["110", "Thon au naturel", 108], ["200", "Tomate concassée", 50], ["10", "Emmental", 37], ["8", "Huile d'olive", 68]],
+       notes: "15 min\n1. Cuire les pâtes.\n2. Mijoter les tomates 10 min avec l'huile, ail et origan.\n3. Ajouter le thon égoutté, puis les pâtes et l'emmental." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
