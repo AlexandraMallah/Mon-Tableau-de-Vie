@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1400</title>
+<title>Mon Tableau de Vie 🌿 · v1401</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6739,6 +6739,69 @@ function migrate(s) {
       if (!have.has(norm(name))) s.domestique.foodKcal.push({ id: "fk-base-" + norm(name).replace(/\W+/g, "-"), name, brand: "", kcal, portion, unitLabel: unitLabel || "", ingredients: [], createdAt: "2027-01-02T00:00:00.000Z" });
     });
     s.domestique.foodsAdded2027 = true;
+  }
+  // Noms et kcal CHOISIS par Alexandra pour les aliments à variantes (02/01/2027) : « Kcal aliments » et ingrédients
+  // des recettes sont alignés sur ces noms. Une seule fois (drapeau foodsNamed2027), après le lot ci-dessus.
+  if (s.domestique.foodsAdded2027 && !s.domestique.foodsNamed2027) {
+    const norm = t => String(t || "").toLowerCase().replace(/œ/g, "oe").replace(/’/g, "'").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    const foods = s.domestique.foodKcal = s.domestique.foodKcal || [];
+    const byName = n => foods.find(f => norm(f.name) === norm(n));
+    // [nom, kcal, pour, nombre de pièces, ancien aliment à renommer]
+    [["Oignon jaune", 40, "100g", "1", "Oignons"], ["Oignon rouge", 40, "100g", "1"], ["Échalote", 22, "30g", "1"], ["Gousse d'ail", 7, "5g", "1"],
+     ["Ail écrasé", 140, "100g"], ["Tomate", 17, "100g", "1", "Tomates"], ["Tomate cerise", 20, "100g"], ["Tomate pelée entière", 22, "100g"],
+     ["Tomate séchée", 11, "5g", "1", "Tomates séchées"], ["Jus de citron", 25, "100ml"], ["Citron", 29, "100g", "1"],
+     ["Crème fraîche", 293, "100g", "", "Crème entière liquide UHT 30% MG"], ["Fromage frais", 250, "100g"], ["Pousses d'épinard", 23, "100g"],
+     ["Poivron", 35, "150g", "1"], ["Persil", 36, "100g"], ["Sucre roux", 385, "100g"], ["Chocolat pâtissier", 545, "100g"],
+     ["Pois chiches égouttés", 120, "100g"], ["Moutarde", 150, "100g"], ["Vinaigre de velours", 112, "100g", "", "Vinaigre balsamique velour"]
+    ].forEach(([name, kcal, portion, unitLabel, old]) => {
+      const values = { name, kcal, portion, unitLabel: unitLabel || "" };
+      const f = (old && byName(old)) || byName(name);
+      if (f) Object.assign(f, values);
+      else foods.push({ id: "fk-base-" + norm(name).replace(/\W+/g, "-"), brand: "", ingredients: [], createdAt: "2027-01-02T00:00:00.000Z", ...values });
+    });
+    const rename = {};
+    Object.entries({
+      "Oignon jaune": ["oignon", "oignons", "oignon jaune"], "Oignon rouge": ["oignon rouge", "oignon rouge hache"],
+      "Échalote": ["echalote", "echalotes", "echalotte"], "Gousse d'ail": ["ail", "gousse d'ail", "gousses d'ail", "gousses ail"], "Ail écrasé": ["ail ecrase (un peu)"],
+      "Tomate": ["tomate", "tomates"], "Tomate cerise": ["tomate cerise", "tomates cerise", "tomates cerises"],
+      "Tomate pelée entière": ["tomates pelees entiere", "tomate entiere pelee au jus"], "Tomate séchée": ["tomates sechees"],
+      "Jus de citron": ["jus de citron", "jus de citron (1/6)"], "Citron": ["citron"],
+      "Crème fraîche": ["creme", "creme fraiche", "creme aigre (creme fraiche epaisse)", "creme entiere", "creme entiere liquide uht 30% mg"],
+      "Fromage frais": ["fromage frais", "fromage frais (type cream cheese)"], "Pousses d'épinard": ["epinards", "pousses d'epinard"],
+      "Poivron": ["poivrons", "poivrons vert (corne de boeuf)", "poivrons rouges (type capia)"], "Persil": ["persil", "persil hache", "persil plat"],
+      "Sucre roux": ["sucre brun", "sucre roux"], "Chocolat pâtissier": ["chocolat", "chocolat patissier"],
+      "Pois chiches égouttés": ["pois chiches egouttes", "pois chiches cuits egouttes"], "Moutarde": ["moutarde", "moutarde de dijon"],
+      "Vinaigre de velours": ["vinaigre balsamique", "vinaigre balsamique velour", "vinaigre de velours", "sauce balsamique"],
+      // Aliments qu'elle avait déjà : leurs variantes prennent leur nom
+      "Oeuf": ["oeufs", "oeuf entier", "oeuf (gros, a temperature ambiante)"], "Farine de blé": ["farine"],
+      "Beurre": ["beurre (temperature ambiante)", "beurre doux fondu", "beurre + une noix pour le moule"],
+      "Sucre blanc": ["sucre", "sucre en poudre", "sucre (ou 30 g, je pense que cela suffit !)"],
+      "Huile d'olive": ["huile d'olive (halloumi)", "huile d'olive vierge extra (sauce)"], "Poulet": ["filets de poulet"],
+      "Saumon fumé": ["saumon fume maigre (legerement sale)"], "Filet de saumon": ["saumon coeur de filet"],
+      "Thon": ["thon (~120 g egoutte)"], "Thon entier à l'huile d'olive": ["thon a l'huile"], "Parmesan": ["parmesan rape"],
+      "Pain de mie": ["pain de mie blanc"], "Concombre": ["concombres", "concombre en des"], "Carottes": ["carotte"], "Riz (cru)": ["riz"]
+    }).forEach(([name, list]) => list.forEach(v => rename[v] = name));
+    const number = t => parseFloat(String(t).replace(",", ".")) || 0;
+    (s.domestique.recipes || []).forEach(r => (r.ingredients || []).forEach(i => {
+      i.name = rename[norm(i.name)] || i.name;
+      const food = byName(i.name);
+      if (!food) return;
+      const per = number(food.portion) || 100, pieces = number(food.unitLabel);
+      const q = String(i.quantity || "").trim(), unit = String(i.unit || "").trim();
+      const count = /^\d+([.,]\d+)?$/.test(unit) ? number(unit) : 0;
+      if (unit && !count && !/^(g|ml)$/i.test(unit)) return; // cuillère, tasse… : on ne touche pas
+      const m = q.match(/^(\d+(?:[.,]\d+)?)\s*(kg|cl|g|ml)?( cru)?$/i);
+      let g = m ? number(m[1]) * ({ kg: 1000, cl: 10 }[(m[2] || "").toLowerCase()] || 1) : 0;
+      // « 4 » gousses notées dans la case « g » : ce sont des pièces
+      const inG = pieces && !unit && /^([1-9]|1\/2|½)$/.test(q) && ["Oignon jaune", "Oignon rouge", "Gousse d'ail", "Citron", "Échalote", "Poivron", "Tomate"].includes(food.name);
+      if (inG) { const n = Number(q) || 0.5; g = n * per; i.unit = String(n); i.quantity = String(g); }
+      // Kcal déjà saisies : gardées, sauf oignon, crème et vinaigre dont elle vient de fixer la valeur
+      else if (Number(i.kcal) > 0 && !["Oignon jaune", "Oignon rouge", "Crème fraîche", "Vinaigre de velours"].includes(food.name)) return;
+      else if (!q && count && pieces) { g = count * per / pieces; i.quantity = String(Math.round(g)); }
+      else if (g < 10 && !(m && m[2])) return; // petit nombre sans unité : on ne sait pas si ce sont des grammes
+      if (g) i.kcal = Math.round(food.kcal * g / per);
+    }));
+    s.domestique.foodsNamed2027 = true;
   }
   return s;
 }
