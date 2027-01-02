@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1413</title>
+<title>Mon Tableau de Vie 🌿 · v1414</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6885,8 +6885,8 @@ function migrate(s) {
        ingredients: [["62", "Wrap de blé", 202, "1"], ["120", "Poulet", 144], ["20", "Emmental", 74], ["80", "Concombre", 10], ["60", "Carottes", 21], ["30", "Salade verte", 4], ["5", "Huile d'olive", 43]],
        notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." },
      { id: "rec-prog-crevettes-coco", name: "Crevettes coco-curry et riz", emoji: "🍤", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
-       ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70], ["50", "Riz (cru)", 175], ["100", "Courgettes", 17], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
-       notes: "20 min\n1. Cuire le riz.\n2. Revenir oignon et courgette 8 min dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." }
+       ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70], ["50", "Riz (cru)", 175], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
+       notes: "20 min\n1. Cuire le riz.\n2. Revenir l'oignon dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -6914,6 +6914,15 @@ function migrate(s) {
         r.notes = String(r.notes || "").replace("Sauce : skyr, citron", "Assaisonner : citron").replace("de sauce, crudités et poulet", "de crudités, poulet et emmental");
       }
       done["wrap-emmental"] = true;
+    }
+    // Crevettes coco-curry déjà en place : sans légumes (sa demande)
+    if (!done["crevettes-sans-legumes"]) {
+      const r = (s.domestique.recipes || []).find(x => x.id === "rec-prog-crevettes-coco");
+      if (r) {
+        r.ingredients = (r.ingredients || []).filter(x => x.name !== "Courgettes");
+        r.notes = String(r.notes || "").replace("Revenir oignon et courgette 8 min dans", "Revenir l'oignon dans");
+      }
+      done["crevettes-sans-legumes"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
