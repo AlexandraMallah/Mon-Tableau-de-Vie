@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1405</title>
+<title>Mon Tableau de Vie 🌿 · v1406</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4921,10 +4921,8 @@
         <input type="number" id="recipeModalServings" min="1" value="4" oninput="updateRecipeTotals()"
           style="width:80px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;" /></div>
     </div>
-    <label>Catégorie</label>
-    <select id="recipeModalCategory" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit;font-size:13px;margin-bottom:0;">
-      <option value="">— Toutes —</option>
-    </select>
+    <label>Catégories (une ou plusieurs)</label>
+    <div id="recipeModalCats" role="group" aria-label="Catégories de la recette" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
     <label style="margin-top:8px;">Ingrédients</label>
     <div id="recipeIngredientsList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;" oninput="updateRecipeTotals()"></div>
     <button onclick="addRecipeIngredient()"
@@ -6817,7 +6815,7 @@ function migrate(s) {
     const done = s.domestique.programAdded = s.domestique.programAdded || {};
     const foods = s.domestique.foodKcal = s.domestique.foodKcal || [];
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
-    [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1]].forEach(([id, name, kcal, protein]) => {
+    [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6852,21 +6850,32 @@ function migrate(s) {
       done["cat-petit-dej"] = true;
     }
     // Recettes : ingrédients en [grammes, nom, kcal, nombre de pièces]
-    [{ id: "rec-prog-skyr", name: "Bol de skyr et fruits rouges", emoji: "🥣", servings: 1, category: "Petit-déj",
+    [{ id: "rec-prog-skyr", name: "Bol de skyr et fruits rouges", emoji: "🥣", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
        ingredients: [["200", "Skyr nature", 112], ["100", "Fruits rouges", 45], ["10", "Miel", 32]],
        notes: "Petit déjeuner · 3 min\n1. Décongeler les fruits rouges 1 min au micro-ondes.\n2. Verser le skyr dans un bol, ajouter les fruits et le miel." },
-     { id: "rec-prog-oeufs-brouilles", name: "Œufs brouillés", emoji: "🥚", servings: 1, category: "Petit-déj",
+     { id: "rec-prog-oeufs-brouilles", name: "Œufs brouillés", emoji: "🥚", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
        ingredients: [["110", "Oeuf", 161, "2"], ["2", "Huile d'olive", 17]],
-       notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." }
+       notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." },
+     { id: "rec-prog-tartines-ricotta", name: "Tartines ricotta-miel", emoji: "🍯", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
+       ingredients: [["70", "Pain de mie pur mie complet", 168], ["60", "Ricotta", 75], ["8", "Miel", 26]],
+       notes: "Petit déjeuner · 5 min\n1. Griller le pain, tartiner de ricotta, ajouter le miel." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
       const cats = s.domestique.recipeCategories = s.domestique.recipeCategories || [];
-      if (!cats.includes(rec.category)) cats.push(rec.category);
+      rec.categories.forEach(c => { if (!cats.includes(c)) cats.push(c); });
       if (!recipes.some(r => r.id === rec.id)) recipes.unshift({ ...rec, createdAt: "2027-01-02T00:00:00.000Z",
         ingredients: rec.ingredients.map(([quantity, name, kcal, unit], i) => ({ id: rec.id + "-" + i, quantity, unit: unit || "", name, kcal })) });
       done[rec.id] = true;
     });
+    if (!done["cat-multi"]) {
+      (s.domestique.recipes || []).forEach(r => {
+        if (!["rec-prog-skyr", "rec-prog-oeufs-brouilles"].includes(r.id)) return;
+        const cats = Array.isArray(r.categories) ? r.categories : r.category ? [r.category] : [];
+        if (!cats.includes("Programme janvier")) r.categories = [...cats, "Programme janvier"];
+      });
+      done["cat-multi"] = true;
+    }
   }
   return s;
 }
@@ -24185,6 +24194,22 @@ let _recipeProtMin = null, _recipeSort = "";
 function setRecipeProtMin(n) { _recipeProtMin = n; renderRecipes(); }
 function setRecipeSort(v) { _recipeSort = v; _renderRecipeList(); }
 let _recipeCategoryFilter = "";
+// Une recette peut avoir PLUSIEURS catégories : r.categories (r.category = la première, ancien format)
+const _recCats = r => Array.isArray(r?.categories) ? r.categories : r?.category ? [r.category] : [];
+let _recModalCats = [];
+function _renderRecModalCats() {
+  const el = document.getElementById("recipeModalCats");
+  if (!el) return;
+  const cats = state.domestique.recipeCategories || [];
+  el.innerHTML = cats.length ? cats.map(c => {
+    const on = _recModalCats.includes(c);
+    return `<button type="button" aria-pressed="${on}" onclick="toggleRecCat(${_jsq(c)})" style="font-size:13px;padding:8px 13px;border-radius:999px;border:1.5px solid ${on ? 'var(--accent-ink)' : 'var(--line)'};background:${on ? 'var(--lavender-soft)' : 'var(--card)'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${on ? '700' : '500'};">${on ? "✓ " : ""}${escapeHtml(c)}</button>`;
+  }).join("") : `<span style="font-size:12px;color:var(--ink-soft);">Aucune catégorie pour l’instant.</span>`;
+}
+function toggleRecCat(c) {
+  _recModalCats = _recModalCats.includes(c) ? _recModalCats.filter(x => x !== c) : [..._recModalCats, c];
+  _renderRecModalCats();
+}
 let _recipeKcalMin = null; // null = pas de borne min
 let _recipeKcalMax = null; // null = pas de borne max
 
@@ -24248,7 +24273,7 @@ function renderRecipeCategoryTabs() {
     </div>`;
   let cards = card("Toutes", recipes.length, allActive, "filterRecipeCategory('')", _isSerieux ? "#d8d4cc" : "#efeaf8", null);
   cats.forEach((cat, i) => {
-    const n = recipes.filter(r => r.category === cat).length;
+    const n = recipes.filter(r => _recCats(r).includes(cat)).length;
     cards += card(escapeHtml(cat), n, _recipeCategoryFilter === cat, `filterRecipeCategory(${_jsq(cat)})`, PASTELS[i % PASTELS.length], cat); // nom brut : _jsq() s'occupe de l'échappement
   });
   cards += `<div onclick="manageRecipeCategories()" style="border:2px dashed var(--line);border-radius:16px;padding:14px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:74px;color:var(--ink-soft);font-size:13px;font-weight:600;">+ Catégorie</div>`;
@@ -24259,13 +24284,7 @@ function renderRecipeCategoryTabs() {
     filt.innerHTML = '<option value="">Toutes les catégories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     filt.value = _recipeCategoryFilter;
   }
-  // Mettre à jour le select dans la modal
-  const sel = document.getElementById("recipeModalCategory");
-  if (sel) {
-    const prev = sel.value;
-    sel.innerHTML = '<option value="">— Toutes —</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-    if (prev) sel.value = prev;
-  }
+  _renderRecModalCats();
 }
 
 function filterRecipeCategory(cat) {
@@ -24334,8 +24353,8 @@ function _recDragMove(e) {
     d.ghost.textContent = `${recipeEmoji(r)} ${r.name}`;
     d.tray = document.createElement("div");
     d.tray.id = "recDropTray";
-    d.tray.innerHTML = `<b>Déposer dans :</b>` + (state.domestique.recipeCategories || []).map(c => `<span data-drop-cat="${escapeHtml(c)}">${escapeHtml(c)}</span>`).join("")
-      + `<span data-drop-cat="">Sans catégorie</span>`;
+    d.tray.innerHTML = `<b>Ajouter à la catégorie :</b>` + (state.domestique.recipeCategories || []).map(c => `<span data-drop-cat="${escapeHtml(c)}">${escapeHtml(c)}</span>`).join("")
+      + `<span data-drop-cat="">Retirer de toutes</span>`;
     document.body.append(d.tray, d.ghost);
     document.body.classList.add("rec-dragging");
   }
@@ -24357,10 +24376,13 @@ function _recDragDrop(e) {
   if (!dragged) return;
   _recDragEndedAt = Date.now(); // le clic qui suit ne doit pas ouvrir la fiche
   const r = (state.domestique.recipes || []).find(x => x.id === d.id);
-  if (!r || cat === null || (r.category || "") === cat) return;
-  r.category = cat;
+  if (!r || cat === null) return;
+  const cats = _recCats(r);
+  if (cat ? cats.includes(cat) : !cats.length) return;
+  r.categories = cat ? [...cats, cat] : [];
+  r.category = r.categories[0] || "";
   saveState(); renderRecipes();
-  showToast(cat ? `📁 « ${r.name} » est dans « ${cat} »` : `📁 « ${r.name} » n’a plus de catégorie`);
+  showToast(cat ? `📁 « ${r.name} » ajoutée à « ${cat} »` : `📁 « ${r.name} » retirée de toutes les catégories`);
 }
 function _recDragStop() {
   const d = _recDrag;
@@ -24395,7 +24417,7 @@ function _renderRecipeList() {
   const el = document.getElementById("recipeList");
   if (!el) return;
   let filtered = _recipeCategoryFilter
-    ? recipes.filter(r => r.category === _recipeCategoryFilter)
+    ? recipes.filter(r => _recCats(r).includes(_recipeCategoryFilter))
     : recipes;
   filtered = search ? filtered.filter(r => r.name.toLowerCase().includes(search) || (r.notes||"").toLowerCase().includes(search)) : filtered;
   // Filtre par calories / portion (exclut les recettes sans kcal renseignées)
@@ -24440,9 +24462,8 @@ function openRecipeModal(id) {
   document.getElementById("recipeModalEmoji").value = r?.emoji || "";
   document.getElementById("recipeModalServings").value = r?.servings || 4;
   document.getElementById("recipeModalNotes").value = r?.notes || "";
+  _recModalCats = [..._recCats(r)];
   renderRecipeCategoryTabs();
-  const catSel = document.getElementById("recipeModalCategory");
-  if (catSel && r?.category) catSel.value = r.category;
   const delBtn = document.getElementById("recipeModalDeleteBtn");
   if (delBtn) delBtn.style.display = r ? "inline-block" : "none";
   // Ingrédients
@@ -24676,7 +24697,7 @@ function saveRecipe() {
   if (!name) { showToast("✏️ Le nom est obligatoire."); return; }
   const servings = parseInt(document.getElementById("recipeModalServings").value) || 4;
   const notes = document.getElementById("recipeModalNotes").value.trim();
-  const category = document.getElementById("recipeModalCategory")?.value || "";
+  const categories = [..._recModalCats], category = categories[0] || "";
   const emoji = document.getElementById("recipeModalEmoji").value.trim() || autoRecipeEmoji(name);
   const ingredients = [];
   document.querySelectorAll("#recipeIngredientsList > div").forEach(row => {
@@ -24686,7 +24707,7 @@ function saveRecipe() {
     const kcal = parseInt(row.querySelector(".rec-ing-kcal")?.value) || 0;
     if (name2) ingredients.push({ id: "ing"+Date.now()+Math.random().toString(36).slice(2,5), quantity: qty||"", unit: unit||"", name: name2, kcal });
   });
-  const data = { id: id||"rec"+Date.now(), name, emoji, servings, category, ingredients, notes, createdAt: new Date().toISOString() };
+  const data = { id: id||"rec"+Date.now(), name, emoji, servings, category, categories, ingredients, notes, createdAt: new Date().toISOString() };
   if (id) { const i = state.domestique.recipes.findIndex(r=>r.id===id); if(i>=0) state.domestique.recipes[i]=data; }
   else     state.domestique.recipes.unshift(data);
   saveState(); closeRecipeModal(); renderRecipes();
@@ -25509,7 +25530,7 @@ function renderMealRecipeFilters() {
       const active = _mealCatFilter === val;
       return `<button onclick="_mealCatFilter=${_jsq(val)};renderMealRecipeFilters();renderMealRecipeList()" style="font-size:12px;padding:5px 12px;border-radius:20px;border:1.5px solid ${active?'var(--lavender)':'var(--line)'};background:${active?'var(--lavender-soft)':'white'};color:var(--ink);cursor:pointer;font-family:inherit;font-weight:${active?'700':'500'};">${label}</button>`;
     };
-    catEl.innerHTML = chip(`Toutes (${recipes.length})`, "") + cats.map(c => chip(`${escapeHtml(c)} (${recipes.filter(r=>r.category===c).length})`, escapeHtml(c))).join("");
+    catEl.innerHTML = chip(`Toutes (${recipes.length})`, "") + cats.map(c => chip(`${escapeHtml(c)} (${recipes.filter(r=>_recCats(r).includes(c)).length})`, escapeHtml(c))).join("");
   }
   // Calories
   const kEl = document.getElementById("mealRecipeKcalFilter");
@@ -25541,7 +25562,7 @@ function renderMealRecipeList() {
   if (!el) return;
   const q = (document.getElementById("mealRecipeSearch")?.value || "").toLowerCase();
   let recipes = state.domestique.recipes || [];
-  if (_mealCatFilter) recipes = recipes.filter(r => r.category === _mealCatFilter);
+  if (_mealCatFilter) recipes = recipes.filter(r => _recCats(r).includes(_mealCatFilter));
   if (q) recipes = recipes.filter(r => r.name.toLowerCase().includes(q));
   if (_mealKcalMin != null || _mealKcalMax != null) {
     recipes = recipes.filter(r => {
@@ -25558,7 +25579,7 @@ function renderMealRecipeList() {
     return `<div onclick="pickMealRecipe('${r.id}')" style="padding:11px 14px;cursor:pointer;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;">
       <div style="min-width:0;">
         <div style="font-size:14px;font-weight:600;color:var(--ink);">${recipeEmoji(r)} ${escapeHtml(r.name)}</div>
-        <div style="font-size:11px;color:var(--ink-soft);">👥 ${r.servings} portion${r.servings>1?'s':''}${r.category?` · ${escapeHtml(r.category)}`:''}</div>
+        <div style="font-size:11px;color:var(--ink-soft);">👥 ${r.servings} portion${r.servings>1?'s':''}${_recCats(r).length?` · ${escapeHtml(_recCats(r).join(", "))}`:''}</div>
       </div>
       <span style="font-size:12px;color:var(--ink-soft);white-space:nowrap;">${k.total>0?'🔥 '+k.per+' kcal':'—'}</span>
     </div>`;
