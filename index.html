@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1406</title>
+<title>Mon Tableau de Vie 🌿 · v1407</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2387,13 +2387,15 @@
     <div class="rings" id="rings"></div>
     <div class="grid-two">
       <div class="card">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
           <h2 style="margin:0;flex:1;">Mes habitudes <span class="count" id="habitCount"></span></h2>
+          <button class="edit-only" id="soberBtn" onclick="_toggleSober()" style="padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--ink-soft);font-size:12px;cursor:pointer;font-family:inherit;"></button>
           <button class="edit-only" onclick="_addHabit()" style="padding:4px 12px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:var(--ink-soft);font-size:12px;cursor:pointer;font-family:inherit;">+ Habitude</button>
         </div>
         <div class="habit-list" id="habitList"></div>
-        <div style="height:1px;background:var(--line);margin:14px 0;"></div>
         <div id="drinksSection">
+          <div style="height:1px;background:var(--line);margin:14px 0;"></div>
+          <div class="habit-list" id="soberHabit" style="margin-bottom:12px;"></div>
           <div class="card-row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <h2 style="margin:0;font-size:15px;">🍷 Mes verres</h2>
             <span id="drinksBadge" style="font-size:12px;color:var(--ink-soft);"></span>
@@ -6728,6 +6730,14 @@ function migrate(s) {
     );
   }
 
+  if (!s.soberRestored) {
+    const oldId = "h-custom-1798312659195";
+    const h = (s.habits || []).find(x => x.type !== "numeric" && String(x.name).toLowerCase().includes("sans alcool"));
+    if (h && h.id !== oldId && !s.habits.some(x => x.id === oldId)) {
+      Object.values(s.history || {}).forEach(d => { if (d.habits?.[oldId] && !d.drinks?.length) d.habits[h.id] = true; });
+      s.soberRestored = true;
+    }
+  }
   // Aliments des recettes ajoutés d'un coup à « Kcal aliments » (demande d'Alexandra, 02/01/2027). Une seule fois
   // (drapeau), seulement pour son compte ; ids fixes = pas de doublon entre appareils. [nom, kcal, portion, unité]
   if (!s.domestique.foodsAdded2027 && (s.domestique.recipes || []).some(r => /saumon .* la proven/i.test(r.name || ""))) {
@@ -6815,7 +6825,9 @@ function migrate(s) {
     const done = s.domestique.programAdded = s.domestique.programAdded || {};
     const foods = s.domestique.foodKcal = s.domestique.foodKcal || [];
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
-    [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8]].forEach(([id, name, kcal, protein]) => {
+    [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8],
+     ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
+     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6858,7 +6870,10 @@ function migrate(s) {
        notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." },
      { id: "rec-prog-tartines-ricotta", name: "Tartines ricotta-miel", emoji: "🍯", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
        ingredients: [["70", "Pain de mie pur mie complet", 168], ["60", "Ricotta", 75], ["8", "Miel", 26]],
-       notes: "Petit déjeuner · 5 min\n1. Griller le pain, tartiner de ricotta, ajouter le miel." }
+       notes: "Petit déjeuner · 5 min\n1. Griller le pain, tartiner de ricotta, ajouter le miel." },
+     { id: "rec-prog-poulet-citron", name: "Poulet au citron, riz et brocoli", emoji: "🍋", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["150", "Poulet", 180], ["50", "Riz (cru)", 175], ["200", "Brocoli", 60], ["10", "Huile d'olive", 85], ["50", "Citron", 15, "0.5"], ["5", "Gousse d'ail", 7, "1"]],
+       notes: "Déjeuner · 20 min\n1. Cuire le riz 11 min, les brocolis 8 min à la vapeur.\n2. Dorer le poulet en lamelles 7-8 min dans l'huile.\n3. Hors du feu, ajouter le jus d'un demi-citron, l'ail, sel, poivre." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -7993,7 +8008,7 @@ function renderHabits() {
   const activeHabits = _activeHabits();
   const done = activeHabits.filter(h => isHabitDone(h, today.habits[h.id])).length;
   document.getElementById("habitCount").textContent = `${done}/${activeHabits.length}`;
-  document.getElementById("habitList").innerHTML = visibleHabits.map(h => {
+  const rows = visibleHabits.map(h => {
     const value = today.habits[h.id];
     const isDone = isHabitDone(h, value);
     const streak = computeStreak(h.id);
@@ -8071,7 +8086,24 @@ function renderHabits() {
         <div class="habit-name">${escapeHtml(h.name)}${_boolHealthLink}${editBtns}</div>
         <div class="habit-streak ${streakClass}">${streakText}</div>
       </div>`;
-  }).join("");
+  });
+  // « Sans alcool » forme un bloc à part avec « Mes verres »
+  document.getElementById("habitList").innerHTML = rows.filter((_, i) => !_isAlcoholHabit(visibleHabits[i])).join("");
+  document.getElementById("soberHabit").innerHTML = rows.filter((_, i) => _isAlcoholHabit(visibleHabits[i])).join("");
+  _syncSober();
+}
+// Le bloc « Sans alcool + Mes verres » n'existe que si l'habitude est là (activable par tout le monde en mode édition)
+function _syncSober() {
+  const on = _visibleHabits().some(_isAlcoholHabit);
+  document.getElementById("drinksSection").style.display = on ? "" : "none";
+  document.getElementById("soberBtn").textContent = on ? "✓ 🍷 Sans alcool et mes verres" : "＋ 🍷 Sans alcool et mes verres";
+}
+// Retirée, l'habitude est gardée de côté : la remettre retrouve le même identifiant, donc les jours déjà cochés
+function _toggleSober() {
+  const h = state.habits.find(_isAlcoholHabit);
+  if (h) { state.soberHabit = { ...h }; state.habits = state.habits.filter(x => !_isAlcoholHabit(x)); }
+  else state.habits.push(state.soberHabit ? { ...state.soberHabit } : { id: "h-sans-alcool", name: "Sans alcool", type: "boolean", target: 1, unit: "" });
+  saveState(); renderHabits(); renderDrinks(); renderRings();
 }
 let _habitSelectedType = "boolean";
 function _habitNameHint(val) {
@@ -8135,7 +8167,9 @@ function _saveHabitModal() {
     const h = state.habits.find(x => x.id === existingId);
     if (h) { h.name = name; h.type = type; h.target = target; h.unit = unit; }
   } else {
-    state.habits.push({ id: "h-custom-" + Date.now(), name, type, target, unit });
+    const h = { id: "h-custom-" + Date.now(), name, type, target, unit };
+    if (_isAlcoholHabit(h) && state.soberHabit && !state.habits.some(x => x.id === state.soberHabit.id)) h.id = state.soberHabit.id;
+    state.habits.push(h);
   }
   saveState(); renderHabits(); _closeHabitModal();
   // Mise à jour immédiate du suivi dans Santé si l'onglet est visible
@@ -8147,6 +8181,7 @@ function _deleteHabit(id) {
   const h = state.habits.find(x => x.id === id);
   if (!h) return;
   _showConfirm(`Supprimer l'habitude « ${escapeHtml(h.name)} » ?`, () => {
+    if (_isAlcoholHabit(h)) state.soberHabit = { ...h };
     state.habits = state.habits.filter(x => x.id !== id);
     saveState(); renderHabits();
     if (document.querySelector('.view[data-view="health"]')?.classList.contains('active')) renderHabitsTracking();
