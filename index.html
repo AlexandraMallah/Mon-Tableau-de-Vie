@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1418</title>
+<title>Mon Tableau de Vie 🌿 · v1419</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6948,6 +6948,15 @@ function migrate(s) {
       const k = foods.findIndex(f => f.id === "fk-prog-sauce-soja" && f.kcal === 60);
       if (k >= 0) foods.splice(k, 1);
       done["bowl-maggi"] = true;
+    }
+    // Ses propres recettes, à la place des burger et croque du programme (sa demande)
+    if (!done["miennes-janvier"]) {
+      (s.domestique.recipes || []).forEach(r => {
+        if (!["burger", "croque monsieur"].includes(String(r.name).trim().toLowerCase())) return;
+        const cats = Array.isArray(r.categories) ? r.categories : r.category ? [r.category] : [];
+        if (!cats.includes("Programme janvier")) { r.categories = [...cats, "Programme janvier"]; r.category = r.categories[0]; }
+      });
+      done["miennes-janvier"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
