@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1423</title>
+<title>Mon Tableau de Vie 🌿 · v1424</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6925,7 +6925,11 @@ function migrate(s) {
        notes: "8 min\n1. Griller le pain, tartiner de guacamole.\n2. Ajouter le saumon fumé et l'œuf (poché, au plat ou mollet)." },
      { id: "rec-prog-tartines-thon", name: "Tartines thon-St Môret, tomates et salade", emoji: "🥪", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["80", "Pain de mie pur mie complet", 192], ["110", "Thon au naturel", 108], ["50", "St Môret léger", 66], ["150", "Tomate", 26], ["50", "Salade verte", 7], ["5", "Huile d'olive", 43]],
-       notes: "8 min\n1. Écraser le thon égoutté avec le St Môret, citron, ciboulette et poivre.\n2. Tartiner le pain grillé.\n3. Servir avec tomates et salade assaisonnées." }
+       notes: "8 min\n1. Écraser le thon égoutté avec le St Môret, citron, ciboulette et poivre.\n2. Tartiner le pain grillé.\n3. Servir avec tomates et salade assaisonnées." },
+     // Pas dans le fichier : le poulet pané de sa maman (Noël), quantités estimées
+     { id: "rec-perso-poulet-pane", name: "Poulet pané de maman", emoji: "🍗", servings: 1, category: "Plat", categories: ["Plat"],
+       ingredients: [["150", "Poulet", 180], ["15", "Farine de blé", 53], ["30", "Oeuf", 44, "0.5"], ["25", "Chapelure", 98], ["12", "Huile d'olive", 102]],
+       notes: "Quantités estimées pour une personne.\n1. Passer le poulet dans la farine, puis l'œuf battu, puis la chapelure.\n2. Cuire à la poêle dans l'huile jusqu'à ce qu'il soit doré et cuit à cœur." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
