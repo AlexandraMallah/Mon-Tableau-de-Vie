@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1408</title>
+<title>Mon Tableau de Vie 🌿 · v1409</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6827,7 +6827,7 @@ function migrate(s) {
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
     [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8],
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
-     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6866,14 +6866,17 @@ function migrate(s) {
        ingredients: [["200", "Skyr nature", 112], ["100", "Fruits rouges", 45], ["10", "Miel", 32]],
        notes: "Petit déjeuner · 3 min\n1. Décongeler les fruits rouges 1 min au micro-ondes.\n2. Verser le skyr dans un bol, ajouter les fruits et le miel." },
      { id: "rec-prog-oeufs-brouilles", name: "Œufs brouillés", emoji: "🥚", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
-       ingredients: [["110", "Oeuf", 161, "2"], ["2", "Huile d'olive", 17]],
-       notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." },
+       ingredients: [["110", "Oeuf", 161, "2"], ["2", "Huile d'olive", 17], ["30", "Lait", 14]],
+       notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs avec le lait, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." },
      { id: "rec-prog-tartines-ricotta", name: "Tartines ricotta-miel", emoji: "🍯", servings: 1, category: "Petit-déj", categories: ["Petit-déj", "Programme janvier"],
        ingredients: [["70", "Pain de mie pur mie complet", 168], ["60", "Ricotta", 75], ["8", "Miel", 26]],
        notes: "Petit déjeuner · 5 min\n1. Griller le pain, tartiner de ricotta, ajouter le miel." },
      { id: "rec-prog-poulet-citron", name: "Poulet au citron, riz et brocoli", emoji: "🍋", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["150", "Poulet", 180], ["50", "Riz (cru)", 175], ["200", "Brocoli", 60], ["10", "Huile d'olive", 85], ["50", "Citron", 15, "0.5"], ["5", "Gousse d'ail", 7, "1"]],
-       notes: "Déjeuner · 20 min\n1. Cuire le riz 11 min, les brocolis 8 min à la vapeur.\n2. Dorer le poulet en lamelles 7-8 min dans l'huile.\n3. Hors du feu, ajouter le jus d'un demi-citron, l'ail, sel, poivre." }
+       notes: "Déjeuner · 20 min\n1. Cuire le riz 11 min, les brocolis 8 min à la vapeur.\n2. Dorer le poulet en lamelles 7-8 min dans l'huile.\n3. Hors du feu, ajouter le jus d'un demi-citron, l'ail, sel, poivre." },
+     { id: "rec-prog-omelette-feta", name: "Omelette champignons-feta", emoji: "🍳", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["110", "Oeuf", 161, "2"], ["150", "Champignon", 28], ["30", "Feta", 86], ["8", "Huile d'olive", 68]],
+       notes: "Dîner · 15 min\n1. Poêler les champignons émincés 6 min dans l'huile.\n2. Verser les 2 œufs battus, émietter la feta, cuire 3-4 min." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -6883,6 +6886,15 @@ function migrate(s) {
         ingredients: rec.ingredients.map(([quantity, name, kcal, unit], i) => ({ id: rec.id + "-" + i, quantity, unit: unit || "", name, kcal })) });
       done[rec.id] = true;
     });
+    // Lait ajouté à sa demande aux œufs brouillés déjà en place
+    if (!done["oeufs-lait"]) {
+      const r = (s.domestique.recipes || []).find(x => x.id === "rec-prog-oeufs-brouilles");
+      if (r && !(r.ingredients || []).some(i => String(i.name).toLowerCase() === "lait")) {
+        (r.ingredients = r.ingredients || []).push({ id: r.id + "-lait", quantity: "30", unit: "", name: "Lait", kcal: 14 });
+        r.notes = String(r.notes || "").replace("Battre les 2 œufs, saler", "Battre les 2 œufs avec le lait, saler");
+      }
+      done["oeufs-lait"] = true;
+    }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
         if (!["rec-prog-skyr", "rec-prog-oeufs-brouilles"].includes(r.id)) return;
