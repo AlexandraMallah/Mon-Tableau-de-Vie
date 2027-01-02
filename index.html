@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1412</title>
+<title>Mon Tableau de Vie 🌿 · v1413</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6827,7 +6827,8 @@ function migrate(s) {
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
     [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1], ["fk-prog-ricotta", "Ricotta", 125, 8],
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
-     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27],
+     ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6882,7 +6883,10 @@ function migrate(s) {
        notes: "25 min\n1. Cuire les pommes de terre 15-20 min à l'eau.\n2. Faire fondre les poireaux émincés 15 min à couvert avec l'huile et un peu d'eau.\n3. Cuire le saumon 4 min côté peau, 2-3 min de l'autre." },
      { id: "rec-prog-wrap-poulet", name: "Wrap poulet, skyr et crudités", emoji: "🌯", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["62", "Wrap de blé", 202, "1"], ["120", "Poulet", 144], ["20", "Emmental", 74], ["80", "Concombre", 10], ["60", "Carottes", 21], ["30", "Salade verte", 4], ["5", "Huile d'olive", 43]],
-       notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." }
+       notes: "15 min\n1. Dorer le poulet en lamelles 7-8 min avec paprika et huile.\n2. Assaisonner : citron, ail, sel.\n3. Garnir le wrap tiède de crudités, poulet et emmental. Rouler serré." },
+     { id: "rec-prog-crevettes-coco", name: "Crevettes coco-curry et riz", emoji: "🍤", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["150", "Crevette décortiquée", 126], ["100", "Lait de coco léger", 70], ["50", "Riz (cru)", 175], ["100", "Courgettes", 17], ["40", "Oignon jaune", 16], ["5", "Huile d'olive", 43]],
+       notes: "20 min\n1. Cuire le riz.\n2. Revenir oignon et courgette 8 min dans l'huile, ajouter 1 c. à café de curry.\n3. Verser le lait de coco, mijoter 5 min, ajouter les crevettes 2 min." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
