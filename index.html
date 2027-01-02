@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1404</title>
+<title>Mon Tableau de Vie 🌿 · v1405</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6832,6 +6832,15 @@ function migrate(s) {
         if (ing && ing.kcal === ingBefore) ing.kcal = ingKcal;
       });
       done["fix-skyr-u"] = true;
+    }
+    // Lait de coco : ses boîtes font 200 ml, à 182 kcal pour 100 ml (donné par elle). 1 unité = 1 boîte.
+    if (!done["fix-coco-200"]) {
+      const f = foods.find(x => String(x.name).toLowerCase() === "lait de coco");
+      if (f) Object.assign(f, { kcal: 364, portion: "200ml", unitLabel: "1" });
+      (s.domestique.recipes || []).forEach(r => (r.ingredients || []).forEach(i => {
+        if (String(i.name).toLowerCase() === "lait de coco" && (String(i.quantity).trim() === "1" || !(Number(i.kcal) > 0))) Object.assign(i, { quantity: "200", unit: "1", kcal: 364 });
+      }));
+      done["fix-coco-200"] = true;
     }
     // Chaque recette ajoutée est rangée par type de plat (sa demande) : ici le petit-déjeuner
     if (!done["cat-petit-dej"]) {
