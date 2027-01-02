@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1407</title>
+<title>Mon Tableau de Vie 🌿 · v1408</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24230,7 +24230,9 @@ function setRecipeProtMin(n) { _recipeProtMin = n; renderRecipes(); }
 function setRecipeSort(v) { _recipeSort = v; _renderRecipeList(); }
 let _recipeCategoryFilter = "";
 // Une recette peut avoir PLUSIEURS catégories : r.categories (r.category = la première, ancien format)
-const _recCats = r => Array.isArray(r?.categories) ? r.categories : r?.category ? [r.category] : [];
+// (seules les catégories qui existent encore comptent : une catégorie supprimée ne « classe » plus la recette)
+const _recCats = r => (Array.isArray(r?.categories) ? r.categories : r?.category ? [r.category] : []).filter(c => (state.domestique.recipeCategories || []).includes(c));
+const _NO_CAT = "__aucune__"; // valeur du filtre « Sans catégorie »
 let _recModalCats = [];
 function _renderRecModalCats() {
   const el = document.getElementById("recipeModalCats");
@@ -24307,6 +24309,7 @@ function renderRecipeCategoryTabs() {
       ${delCat!=null?`<button onclick="event.stopPropagation();deleteRecipeCategory(${_jsq(delCat)})" title="Supprimer cette catégorie" style="position:absolute;top:3px;right:5px;background:none;border:none;cursor:pointer;font-size:11px;color:var(--ink-softer);opacity:.55;padding:0 2px;">✕</button>`:''}
     </div>`;
   let cards = card("Toutes", recipes.length, allActive, "filterRecipeCategory('')", _isSerieux ? "#d8d4cc" : "#efeaf8", null);
+  cards += card("Sans catégorie", recipes.filter(r => !_recCats(r).length).length, _recipeCategoryFilter === _NO_CAT, `filterRecipeCategory(${_jsq(_NO_CAT)})`, "var(--surface-soft)", null);
   cats.forEach((cat, i) => {
     const n = recipes.filter(r => _recCats(r).includes(cat)).length;
     cards += card(escapeHtml(cat), n, _recipeCategoryFilter === cat, `filterRecipeCategory(${_jsq(cat)})`, PASTELS[i % PASTELS.length], cat); // nom brut : _jsq() s'occupe de l'échappement
@@ -24316,7 +24319,7 @@ function renderRecipeCategoryTabs() {
   // Même choix dans la barre qui reste à l'écran pendant le défilement
   const filt = document.getElementById("recipeCatFilterSelect");
   if (filt) {
-    filt.innerHTML = '<option value="">Toutes les catégories</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    filt.innerHTML = `<option value="">Toutes les catégories</option><option value="${_NO_CAT}">Sans catégorie</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
     filt.value = _recipeCategoryFilter;
   }
   _renderRecModalCats();
@@ -24452,7 +24455,7 @@ function _renderRecipeList() {
   const el = document.getElementById("recipeList");
   if (!el) return;
   let filtered = _recipeCategoryFilter
-    ? recipes.filter(r => _recCats(r).includes(_recipeCategoryFilter))
+    ? recipes.filter(r => _recipeCategoryFilter === _NO_CAT ? !_recCats(r).length : _recCats(r).includes(_recipeCategoryFilter))
     : recipes;
   filtered = search ? filtered.filter(r => r.name.toLowerCase().includes(search) || (r.notes||"").toLowerCase().includes(search)) : filtered;
   // Filtre par calories / portion (exclut les recettes sans kcal renseignées)
