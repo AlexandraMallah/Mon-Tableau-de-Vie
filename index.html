@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1419</title>
+<title>Mon Tableau de Vie 🌿 · v1420</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6829,7 +6829,8 @@ function migrate(s) {
      ["fk-prog-fromage-blanc", "Fromage blanc 0 %", 47, 7.5], ["fk-prog-chocolat-noir", "Chocolat noir", 570, 8], ["fk-prog-clementine", "Clémentine", 50, 0.5],
      ["fk-prog-banane", "Banane", 90, 1.1], ["fk-prog-brocoli", "Brocoli", 30, 3], ["fk-prog-feta", "Feta", 288, 15], ["fk-prog-wrap-ble", "Wrap de blé", 326, 9.4], ["fk-prog-emmental", "Emmental", 369, 27],
      ["fk-prog-crevette", "Crevette décortiquée", 84, 19], ["fk-prog-coco-leger", "Lait de coco léger", 70, 0.7],
-     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2], ["fk-prog-jambon-blanc", "Jambon blanc", 116, 22]].forEach(([id, name, kcal, protein]) => {
+     ["fk-prog-pates-completes", "Pâtes complètes", 350, 13], ["fk-prog-thon-naturel", "Thon au naturel", 98, 23], ["fk-prog-tomate-concassee", "Tomate concassée", 25, 1.2], ["fk-prog-jambon-blanc", "Jambon blanc", 116, 22],
+     ["fk-prog-haricot-vert", "Haricot vert", 30, 2]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
@@ -6899,7 +6900,10 @@ function migrate(s) {
        notes: "15 min\n1. Cuire le riz.\n2. Émietter le steak dans une poêle avec l'huile et le cuire à cœur, 6-7 min.\n3. Ajouter la sauce, ail et gingembre. Servir sur le riz avec les crudités." },
      { id: "rec-prog-tartine-jambon", name: "Tartine ricotta-jambon", emoji: "🥪", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
        ingredients: [["70", "Pain de mie pur mie complet", 168], ["60", "Ricotta", 75], ["60", "Jambon blanc", 70]],
-       notes: "5 min\n1. Griller le pain, tartiner de ricotta poivrée.\n2. Ajouter 2 tranches de jambon." }
+       notes: "5 min\n1. Griller le pain, tartiner de ricotta poivrée.\n2. Ajouter 2 tranches de jambon." },
+     { id: "rec-prog-steak-haricots", name: "Steak, pommes de terre au four, haricots verts", emoji: "🥩", servings: 1, category: "Plat", categories: ["Plat", "Programme janvier"],
+       ingredients: [["125", "Steak Bio 5%", 163, "1"], ["220", "Pommes de terre", 176], ["150", "Haricot vert", 45], ["8", "Huile d'olive", 68]],
+       notes: "35 min\n1. Couper les pommes de terre en quartiers, huiler, cuire 30 min à 200 °C.\n2. Cuire les haricots verts 10 min.\n3. Cuire le steak haché à cœur." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
@@ -6957,6 +6961,15 @@ function migrate(s) {
         if (!cats.includes("Programme janvier")) { r.categories = [...cats, "Programme janvier"]; r.category = r.categories[0]; }
       });
       done["miennes-janvier"] = true;
+    }
+    // Son « Poulet au curry » à la place du curry du programme (sa demande)
+    if (!done["curry-janvier"]) {
+      (s.domestique.recipes || []).forEach(r => {
+        if (String(r.name).trim().toLowerCase() !== "poulet au curry") return;
+        const cats = Array.isArray(r.categories) ? r.categories : r.category ? [r.category] : [];
+        if (!cats.includes("Programme janvier")) { r.categories = [...cats, "Programme janvier"]; r.category = r.categories[0]; }
+      });
+      done["curry-janvier"] = true;
     }
     if (!done["cat-multi"]) {
       (s.domestique.recipes || []).forEach(r => {
