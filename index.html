@@ -25,7 +25,7 @@
     }
   }
 </script>
-<title>Mon Tableau de Vie 🌿 · v1402</title>
+<title>Mon Tableau de Vie 🌿 · v1403</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -965,6 +965,14 @@
     .rec-selects .rec-select { flex: 1 1 0; }
   }
   @media (max-height: 500px) and (orientation: landscape) { .rec-sticky { position: static; } }
+  .rec-item { -webkit-user-select: none; user-select: none; }
+  .rec-grip { flex-shrink: 0; align-self: center; padding: 10px 6px; margin-left: -6px; font-size: 18px; line-height: 1; color: var(--ink-soft); opacity: .6; cursor: grab; touch-action: none; }
+  body.rec-dragging, body.rec-dragging * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+  #recDragGhost { position: fixed; z-index: 310; pointer-events: none; transform: translate(-50%, -140%); max-width: 80vw; padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 13px; font-weight: 600; color: var(--ink); }
+  #recDropTray { position: fixed; z-index: 300; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card-lg); box-shadow: 0 8px 30px rgba(0,0,0,.22); }
+  #recDropTray b { flex-basis: 100%; text-align: center; font-size: 12px; color: var(--ink-soft); }
+  #recDropTray span { padding: 12px 14px; border-radius: 999px; border: 1.5px dashed var(--ink-soft); font-size: 13px; font-weight: 600; color: var(--ink); }
+  [data-drop-cat].rec-drop-over { outline: 3px solid var(--accent-ink); outline-offset: 1px; }
   .wk-chart { display: flex; align-items: flex-end; gap: clamp(2px, .6vw, 5px); }
   .wk-col { flex: 1 1 0; min-width: 0; max-width: 80px; cursor: default; }
   .wk-val { font-size: 11px; line-height: 16px; height: 16px; text-align: center; white-space: nowrap; color: var(--ink-soft); }
@@ -6809,22 +6817,36 @@ function migrate(s) {
     const done = s.domestique.programAdded = s.domestique.programAdded || {};
     const foods = s.domestique.foodKcal = s.domestique.foodKcal || [];
     // Aliments nouveaux : [id, nom, kcal pour 100 g, protéines pour 100 g]
-    [["fk-prog-skyr", "Skyr nature", 63, 10], ["fk-prog-fruits-rouges", "Fruits rouges", 40, 1]].forEach(([id, name, kcal, protein]) => {
+    [["fk-prog-skyr", "Skyr nature", 56, 9.7], ["fk-prog-fruits-rouges", "Fruits rouges", 45, 1]].forEach(([id, name, kcal, protein]) => {
       if (done[id]) return;
       if (!foods.some(f => String(f.name).toLowerCase() === name.toLowerCase())) foods.push({ id, name, brand: "", kcal, portion: "100g", unitLabel: "", ingredients: [], protein, createdAt: "2027-01-02T00:00:00.000Z" });
       done[id] = true;
     });
-    // Recettes : ingrédients en [grammes, nom, kcal]
+    // Valeurs du skyr et des fruits rouges de son fichier (Super U), si elle ne les a pas modifiées
+    if (!done["fix-skyr-u"]) {
+      const skyrRecipe = (s.domestique.recipes || []).find(r => r.id === "rec-prog-skyr");
+      [["fk-prog-skyr", 63, 56, 9.7, 126, 112], ["fk-prog-fruits-rouges", 40, 45, 1, 40, 45]].forEach(([id, before, kcal, protein, ingBefore, ingKcal], i) => {
+        const f = foods.find(x => x.id === id);
+        if (f && f.kcal === before) Object.assign(f, { kcal, protein });
+        const ing = skyrRecipe?.ingredients?.[i];
+        if (ing && ing.kcal === ingBefore) ing.kcal = ingKcal;
+      });
+      done["fix-skyr-u"] = true;
+    }
+    // Recettes : ingrédients en [grammes, nom, kcal, nombre de pièces]
     [{ id: "rec-prog-skyr", name: "Bol de skyr et fruits rouges", emoji: "🥣", servings: 1,
-       ingredients: [["200", "Skyr nature", 126], ["100", "Fruits rouges", 40], ["10", "Miel", 32]],
-       notes: "Petit déjeuner · 3 min\n1. Décongeler les fruits rouges 1 min au micro-ondes.\n2. Verser le skyr dans un bol, ajouter les fruits et le miel." }
+       ingredients: [["200", "Skyr nature", 112], ["100", "Fruits rouges", 45], ["10", "Miel", 32]],
+       notes: "Petit déjeuner · 3 min\n1. Décongeler les fruits rouges 1 min au micro-ondes.\n2. Verser le skyr dans un bol, ajouter les fruits et le miel." },
+     { id: "rec-prog-oeufs-brouilles", name: "Œufs brouillés", emoji: "🥚", servings: 1,
+       ingredients: [["110", "Oeuf", 161, "2"], ["2", "Huile d'olive", 17]],
+       notes: "Petit déjeuner · 8 min\n1. Battre les 2 œufs, saler, poivrer.\n2. Cuire à feu doux dans une poêle à peine huilée, en remuant 2 à 3 min." }
     ].forEach(rec => {
       if (done[rec.id]) return;
       const recipes = s.domestique.recipes = s.domestique.recipes || [];
       const cats = s.domestique.recipeCategories = s.domestique.recipeCategories || [];
       if (!cats.includes("Programme janvier")) cats.push("Programme janvier");
       if (!recipes.some(r => r.id === rec.id)) recipes.unshift({ ...rec, category: "Programme janvier", createdAt: "2027-01-02T00:00:00.000Z",
-        ingredients: rec.ingredients.map(([quantity, name, kcal], i) => ({ id: rec.id + "-" + i, quantity, unit: "", name, kcal })) });
+        ingredients: rec.ingredients.map(([quantity, name, kcal, unit], i) => ({ id: rec.id + "-" + i, quantity, unit: unit || "", name, kcal })) });
       done[rec.id] = true;
     });
   }
@@ -24194,7 +24216,7 @@ function renderRecipeCategoryTabs() {
     ? ["#d4e4ef","#d4e4d8","#ead8c4","#e4d0bc","#ccdce8","#ddd4bc","#d8dce4","#c8d8d0"]
     : ["#e7dcff","#d6f3e4","#ffe3d3","#ffd9e6","#d6ecff","#fff3c4","#e6e0f8","#d9f0ec"];
   const card = (label, count, active, onclick, bg, delCat) => `
-    <div onclick="${onclick}" style="position:relative;background:${bg};border:2px solid ${active?'rgba(74,68,88,.55)':'transparent'};border-radius:16px;padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:74px;box-shadow:var(--shadow);text-align:center;">
+    <div onclick="${onclick}"${delCat!=null?` data-drop-cat="${escapeHtml(delCat)}"`:""} style="position:relative;background:${bg};border:2px solid ${active?'rgba(74,68,88,.55)':'transparent'};border-radius:16px;padding:14px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:74px;box-shadow:var(--shadow);text-align:center;">
       <div style="font-weight:700;font-size:13px;color:var(--ink);line-height:1.2;">${label}</div>
       <div style="font-size:11px;color:var(--ink-soft);">${count} recette${count>1?'s':''}</div>
       ${delCat!=null?`<button onclick="event.stopPropagation();deleteRecipeCategory(${_jsq(delCat)})" title="Supprimer cette catégorie" style="position:absolute;top:3px;right:5px;background:none;border:none;cursor:pointer;font-size:11px;color:var(--ink-softer);opacity:.55;padding:0 2px;">✕</button>`:''}
@@ -24261,6 +24283,77 @@ function deleteRecipeCategory(cat) {
   renderRecipes();
 }
 
+// ── Glisser-déposer une recette sur une catégorie (souris : toute la ligne ; doigt : la poignée ⠿) ──
+// Pendant le glissement, un bac en bas de l'écran montre les catégories, même si les cartes sont hors de vue.
+let _recDrag = null, _recDragEndedAt = 0;
+function _recDragStart(e) {
+  const row = e.target.closest?.(".rec-item");
+  if (!row || _recDrag || e.button > 0) return;
+  if (e.pointerType !== "mouse" && !e.target.closest(".rec-grip")) return; // au doigt ailleurs : on laisse défiler
+  if (e.pointerType === "mouse") e.preventDefault(); // pas de sélection de texte
+  _recDrag = { id: row.dataset.rec, x: e.clientX, y: e.clientY, pointer: e.pointerId, ghost: null, tray: null, over: null };
+  window.addEventListener("pointermove", _recDragMove);
+  window.addEventListener("pointerup", _recDragDrop);
+  window.addEventListener("pointercancel", _recDragStop);
+  window.addEventListener("keydown", _recDragKey);
+}
+function _recDragMove(e) {
+  const d = _recDrag;
+  if (!d || e.pointerId !== d.pointer) return;
+  if (!d.ghost) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+    const r = (state.domestique.recipes || []).find(x => x.id === d.id);
+    if (!r) return _recDragStop();
+    d.ghost = document.createElement("div");
+    d.ghost.id = "recDragGhost";
+    d.ghost.textContent = `${recipeEmoji(r)} ${r.name}`;
+    d.tray = document.createElement("div");
+    d.tray.id = "recDropTray";
+    d.tray.innerHTML = `<b>Déposer dans :</b>` + (state.domestique.recipeCategories || []).map(c => `<span data-drop-cat="${escapeHtml(c)}">${escapeHtml(c)}</span>`).join("")
+      + `<span data-drop-cat="">Sans catégorie</span>`;
+    document.body.append(d.tray, d.ghost);
+    document.body.classList.add("rec-dragging");
+  }
+  const half = d.ghost.offsetWidth / 2 + 8;
+  d.ghost.style.left = Math.max(half, Math.min(e.clientX, window.innerWidth - half)) + "px";
+  d.ghost.style.top = e.clientY + "px";
+  const over = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-drop-cat]") || null;
+  if (over !== d.over) {
+    d.over?.classList.remove("rec-drop-over");
+    over?.classList.add("rec-drop-over");
+    d.over = over;
+  }
+}
+function _recDragDrop(e) {
+  const d = _recDrag;
+  if (!d || e.pointerId !== d.pointer) return;
+  const dragged = !!d.ghost, cat = d.over ? d.over.dataset.dropCat : null;
+  _recDragStop();
+  if (!dragged) return;
+  _recDragEndedAt = Date.now(); // le clic qui suit ne doit pas ouvrir la fiche
+  const r = (state.domestique.recipes || []).find(x => x.id === d.id);
+  if (!r || cat === null || (r.category || "") === cat) return;
+  r.category = cat;
+  saveState(); renderRecipes();
+  showToast(cat ? `📁 « ${r.name} » est dans « ${cat} »` : `📁 « ${r.name} » n’a plus de catégorie`);
+}
+function _recDragStop() {
+  const d = _recDrag;
+  _recDrag = null;
+  d?.over?.classList.remove("rec-drop-over");
+  d?.ghost?.remove(); d?.tray?.remove();
+  document.body.classList.remove("rec-dragging");
+  window.removeEventListener("pointermove", _recDragMove);
+  window.removeEventListener("pointerup", _recDragDrop);
+  window.removeEventListener("pointercancel", _recDragStop);
+  window.removeEventListener("keydown", _recDragKey);
+}
+function _recDragKey(e) { if (e.key === "Escape") { _recDragEndedAt = Date.now(); _recDragStop(); } }
+document.addEventListener("pointerdown", _recDragStart);
+document.addEventListener("click", e => {
+  if (Date.now() - _recDragEndedAt < 350 && e.target.closest?.(".rec-item, [data-drop-cat]")) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
 function renderRecipes() {
   if (!state.domestique.recipes) state.domestique.recipes = [];
   if (!state.domestique.recipeCategories) state.domestique.recipeCategories = [];
@@ -24301,7 +24394,8 @@ function _renderRecipeList() {
     return;
   }
   el.innerHTML = filtered.map(r => `
-    <div style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer;" onclick="openRecipeModal('${r.id}')">
+    <div class="rec-item" data-rec="${escapeHtml(r.id)}" style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer;" onclick="openRecipeModal('${r.id}')">
+      <span class="rec-grip" title="Glisser vers une catégorie" aria-hidden="true">⠿</span>
       <div style="flex:1;min-width:0;">
         <div style="font-weight:600;font-size:14px;">${recipeEmoji(r)} ${escapeHtml(r.name)}</div>
         <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">
@@ -28486,6 +28580,7 @@ function _merge3(base, local, remote) {
     return out;
   }
   if (_isIdList(local) && _isIdList(remote)) return _merge3Ids(_isIdList(base) ? base : [], local, remote);
+  if (_isNameList(local) && _isNameList(remote)) return _merge3Names(_isNameList(base) ? base : [], local, remote);
   // Vrai conflit sur une valeur simple. Un côté "vide" (humeur/sommeil/journal d'un jour juste ouvert,
   // champ jamais rempli) n'est pas un choix : on garde la valeur de l'autre côté, sinon la page
   // « Aujourd'hui » vide d'un appareil écrasait la saisie faite sur l'autre.
@@ -28499,6 +28594,12 @@ function _merge3(base, local, remote) {
 const _isNullish = x => x == null || x === "";
 const _isEmptyVal = x => _isNullish(x) || x === 0 || x === false ||
   (Array.isArray(x) && x.length === 0) || (_isPlainObj(x) && Object.keys(x).length === 0);
+// Liste de noms tous différents (catégories…) : ajouts et retraits des DEUX appareils sont gardés.
+const _isNameList = a => Array.isArray(a) && a.every(x => typeof x === "string" && x) && new Set(a).size === a.length;
+function _merge3Names(base, local, remote) {
+  const b = new Set(base), l = new Set(local), r = new Set(remote);
+  return [...local.filter(x => r.has(x) || !b.has(x)), ...remote.filter(x => !l.has(x) && !b.has(x))];
+}
 function _merge3Ids(base, local, remote) {
   const key = x => String(x.id);
   const bm = new Map(base.map(x => [key(x), x]));
